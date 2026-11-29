@@ -3,103 +3,48 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#10182d">
-  <title>WBF Maestro | لوحة المايسترو</title>
-  <style>
-    :root {
-      color-scheme: dark;
-      --bg:#0b1222; --surface:#141f35; --surface2:#1b2943;
-      --line:#2c3b59; --text:#f4f7ff; --muted:#aab7cf;
-      --purple:#8065e8; --purple2:#6048c9; --cyan:#35c6d5;
-      --green:#36c995; --red:#e56b83; --shadow:0 18px 55px #0005;
-    }
-    *{box-sizing:border-box}
-    html{min-height:100%;background:var(--bg)}
-    body{margin:0;min-height:100vh;color:var(--text);font-family:system-ui,"Noto Sans Arabic",Tahoma,sans-serif;
-      background:radial-gradient(ellipse at 85% 0%,#30265c 0,transparent 38%),linear-gradient(145deg,#0b1222,#111c31 65%,#10182a)}
-    header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px clamp(16px,4vw,48px);
-      border-bottom:1px solid #ffffff16;background:#0b1222a8;backdrop-filter:blur(14px)}
-    .brand{font-size:clamp(20px,3vw,27px);font-weight:900;letter-spacing:.5px;color:#fff}
-    header small{display:block;margin-top:5px;color:var(--muted);font-size:13px}
-    .admin-tag{border:1px solid #ffffff20;background:#ffffff0b;padding:9px 14px;border-radius:999px;color:#d9d5ff;font-size:13px;white-space:nowrap}
-    main{width:min(1120px,calc(100% - 30px));margin:34px auto 60px}
-    .card{background:linear-gradient(145deg,#192640f2,#121d32f5);border:1px solid var(--line);border-radius:22px;padding:clamp(18px,3vw,28px);margin:0 0 18px;box-shadow:var(--shadow)}
-    #login{max-width:510px;margin:7vh auto 0}
-    h1{font-size:clamp(23px,4vw,31px);margin:0 0 12px}
-    h2{font-size:21px;margin:0 0 18px}
-    p{line-height:1.8}
-    .muted{color:var(--muted)}
-    label{display:block;color:#c5d0e4;font-size:14px;margin:14px 0 7px}
-    input,select,textarea{display:block;width:100%;min-height:48px;padding:11px 14px;border-radius:12px;border:1px solid #344563;
-      background:#0b1529;color:var(--text);font:inherit;outline:none;margin:0 0 12px}
-    textarea{min-height:110px;resize:vertical}
-    input:focus,select:focus,textarea:focus{border-color:var(--cyan);box-shadow:0 0 0 3px #35c6d522}
-    button{font:inherit;font-weight:750;color:white;background:linear-gradient(135deg,var(--purple),var(--purple2));border:0;
-      border-radius:12px;padding:12px 18px;min-height:45px;cursor:pointer;transition:filter .15s,transform .15s}
-    button:hover{filter:brightness(1.12);transform:translateY(-1px)}
-    button:disabled{opacity:.55;cursor:not-allowed;transform:none}
-    button.secondary{background:#2b3b58}
-    button.danger{background:#a83e5a}
-    nav{display:flex;flex-wrap:wrap;gap:9px;margin-bottom:18px;padding:12px;background:#101b30;border:1px solid var(--line);border-radius:18px}
-    nav button{flex:0 1 auto}
-    .hidden{display:none!important}
-    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin:18px 0}
-    .grid .card{margin:0;background:linear-gradient(145deg,#202e4b,#17243b);border-color:#3a4b6b}
-    .grid .card h2{font-size:26px;color:#d9d2ff;margin-bottom:7px}
-    .file-row,.row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 2px;border-bottom:1px solid #ffffff16}
-    .file-row:last-child,.row:last-child{border-bottom:0}
-    .message{padding:12px 14px;border-radius:12px;margin-top:12px;background:#482638;color:#ffd7e0}
-    .message.ok{background:#153d36;color:#aaf2d8}
-    .progress{height:9px;background:#293752;border-radius:20px;overflow:hidden;margin:14px 0}
-    .progress span{height:100%;width:0;display:block;background:linear-gradient(90deg,var(--cyan),var(--green));transition:width .2s}
-    small{line-height:1.7}
-    @media(max-width:650px){
-      header{align-items:flex-start;flex-direction:column}
-      .admin-tag{align-self:flex-start}
-      main{margin-top:20px}
-      nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
-      nav button{width:100%;padding:11px 8px;font-size:13px}
-      .file-row,.row{align-items:flex-start;flex-direction:column}
-      .file-row button,.row button{width:100%}
-    }
-  </style>
-  <script src="shared/config.js"></script>
-  <script src="shared/common.js"></script>
+  <meta name="theme-color" content="#0b1020">
+  <title>WBF Maestro | لوحة الإدارة المركزية</title>
+  <link rel="stylesheet" href="shared/style.css">
 </head>
 <body>
   <header>
     <div>
-      <div class="brand">WBF <span style="color:var(--cyan)">·</span> MAESTRO</div>
+      <div class="brand">WBF · MAESTRO</div>
       <small>مركز إدارة المنظومة — لوحة المايسترو</small>
     </div>
-    <span class="admin-tag">الإدارة المركزية</span>
+    <span class="muted">الإدارة المركزية</span>
   </header>
 
   <main>
-    <section id="login" class="card">
-      <h1>دخول المايسترو</h1>
-      <p class="muted">من هنا تقدر تدير حسابات الطلاب والمدرسين ومحتوى الفصول الثلاثة من لوحة واحدة.</p>
-      <label for="adminPass">كلمة مرور الإدارة</label>
-      <input id="adminPass" type="password" autocomplete="current-password" placeholder="اكتب كلمة المرور">
-      <button id="loginBtn" type="button">دخول إلى لوحة الإدارة</button>
-      <div id="loginMsg" aria-live="polite"></div>
+    <section id="login" class="card" aria-labelledby="loginTitle">
+      <h1 id="loginTitle">دخول المايسترو</h1>
+      <p class="muted">الموقع الإداري منفصل عن مواقع الفصول.</p>
+      <form id="loginForm" autocomplete="on">
+        <label for="adminPass">كلمة مرور الإدارة</label>
+        <input id="adminPass" name="password" type="password" autocomplete="current-password" required>
+        <button id="loginBtn" type="submit">دخول إلى لوحة الإدارة</button>
+        <div id="loginMsg" role="status" aria-live="polite"></div>
+      </form>
     </section>
 
-    <section id="panel" class="hidden">
-      <nav aria-label="أقسام لوحة المايسترو">
+    <section id="panel" class="hidden" aria-label="لوحة الإدارة">
+      <nav aria-label="قائمة الإدارة">
         <button type="button" data-view="summary">الرئيسية</button>
-        <button type="button" data-view="users">إدارة الحسابات</button>
+        <button type="button" data-view="users">إدارة الحسابات (طلاب ومدرسين)</button>
         <button type="button" data-view="upload">رفع ملفات</button>
         <button type="button" data-view="library">مكتبة الملفات</button>
         <button type="button" data-view="announcements">الإعلانات</button>
         <button type="button" data-view="results">النتائج</button>
         <button type="button" data-view="messages">الرسائل</button>
-        <button type="button" id="logout" class="secondary">تسجيل الخروج</button>
+        <button id="logout" type="button" class="secondary">خروج</button>
       </nav>
       <div id="view" aria-live="polite"></div>
     </section>
   </main>
 
+  <script src="shared/config.js"></script>
+  <script src="shared/common.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

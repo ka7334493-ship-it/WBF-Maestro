@@ -1,2 +1,2 @@
-// بعد نشر Worker API، ضع رابط Worker هنا (بدون / في النهاية).
-window.WBF_API = 'https://REPLACE-WITH-WBF-API.workers.dev';
+// WBF API - Production
+window.WBF_API = 'https://wbf-system-api-2026.sh13.workers.dev';

@@ -1,20 +1,185 @@
-const loginPanel=document.getElementById('login'),panel=document.getElementById('panel'),view=document.getElementById('view');
-if(localStorage.getItem('wbf_role')==='admin'&&getToken()){loginPanel.classList.add('hidden');panel.classList.remove('hidden');render('summary')}
-loginBtn.onclick=async()=>{try{const d=await api('/api/login',{method:'POST',body:JSON.stringify({role:'admin',password:adminPass.value})});setSession(d);loginPanel.classList.add('hidden');panel.classList.remove('hidden');render('summary')}catch(e){msg(loginMsg,e.message)}};
-logout.onclick=logout;document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>render(b.dataset.view));
-function render(v){if(v==='summary')view.innerHTML='<div class="card"><h1>أهلًا بالمايسترو</h1><p>لوحة موحّدة لإدارة الطلاب والمدرسين ومحتوى الفصول الثلاثة من مكان واحد.</p><div class="grid"><div class="card"><h2>1/1</h2><p>موقع الفصل الأول</p></div><div class="card"><h2>1/2</h2><p>موقع الفصل الثاني</p></div><div class="card"><h2>1/3</h2><p>موقع الفصل الثالث</p></div></div><p class="muted">استخدم الأقسام من القائمة لإدارة الحسابات (طلاب ومدرسين)، ورفع الملفات، والإعلانات، والنتائج، والرسائل. لا توجد حسابات مسبقة.</p></div>';if(v==='users')users();if(v==='upload')uploadForm();if(v==='library')library();if(v==='announcements')announcementForm();if(v==='results')results();if(v==='messages')messages();}
-async function users(){view.innerHTML='<section class=card><h2>إنشاء حساب</h2><form id=userForm><label>نوع الحساب</label><select id=uRole><option value=student>طالب</option><option value=teacher>مدرس</option></select><label>الفصل</label><select id=uClass><option value=11>1/1</option><option value=12>1/2</option><option value=13>1/3</option></select><label>اسم المستخدم (بالإنجليزية يفضل)</label><input id=uName required><label>الاسم المعروض</label><input id=uDisplay required><label>كلمة المرور (4 أحرف أو أكثر)</label><input id=uPass minlength=4 required><label>المادة (للمدرسين)</label><input id=uSubject placeholder=رياضيات><button>إضافة الحساب</button><div id=uMsg></div></form></section><section class=card><h2>الحسابات الحالية</h2><div id=userList>جارٍ التحميل...</div></section>';userForm.onsubmit=async e=>{e.preventDefault();try{await api('/api/users',{method:'POST',body:JSON.stringify({role:uRole.value,class_id:uClass.value,username:uName.value,display_name:uDisplay.value,password:uPass.value,subject:uSubject.value})});msg(uMsg,'تم إنشاء الحساب',true);userForm.reset();loadUsers()}catch(err){msg(uMsg,err.message)}};loadUsers()}
-async function loadUsers(){try{const d=await api('/api/users');userList.innerHTML=d.users.length?d.users.map(u=>`<div class="file-row"><div><b>${esc(u.display_name)}</b><div class="muted">${esc(u.username)} · ${u.role==='student'?'طالب':'مدرس'} · فصل ${className(u.class_id)} ${u.subject?'· '+esc(u.subject):''}</div></div><button class="danger" onclick="deleteUser('${u.id}')">حذف</button></div>`).join(''):'لا توجد حسابات حتى الآن.'}catch(e){userList.textContent=e.message}}
-async function deleteUser(id){if(!confirm('حذف الحساب؟'))return;try{await api('/api/users/'+id,{method:'DELETE'});loadUsers()}catch(e){alert(e.message)}}
-function uploadForm(){view.innerHTML='<section class=card><h2>رفع ملف جديد (حتى 200 ميجابايت)</h2><form id=fileForm><label>الفصل</label><select id=fClass><option value=11>1/1</option><option value=12>1/2</option><option value=13>1/3</option></select><label>المادة</label><input id=fSubject placeholder="مثال: علوم متكاملة" required><label>القسم</label><select id=fCategory><option>كتب الوزارة</option><option>التقييمات</option><option>الأداء الصفي</option><option>الأداء المنزلي</option><option>الملخصات</option><option>المراجعات</option><option>أخرى</option></select><label>عنوان الملف</label><input id=fTitle required><label>ملف PDF (200MB كحد أقصى)</label><input id=fFile type=file accept=application/pdf,.pdf required><button id=uploadBtn>رفع ونشر</button><div class=progress><span id=bar></span></div><div id=uploadMsg></div></form></section>';fileForm.onsubmit=async e=>{e.preventDefault();const file=fFile.files[0];if(!file)return;if(file.size>200*1024*1024){msg(uploadMsg,'الملف أكبر من 200 ميجابايت');return}if(file.type!=='application/pdf'&&!file.name.toLowerCase().endsWith('.pdf')){msg(uploadMsg,'الرجاء اختيار PDF');return}uploadBtn.disabled=true;try{const init=await api('/api/files/init',{method:'POST',body:JSON.stringify({class_id:fClass.value,subject:fSubject.value,category:fCategory.value,title:fTitle.value,size:file.size,mime:'application/pdf'})});const partSize=init.part_size,parts=[];for(let start=0,num=1;start<file.size;start+=partSize,num++){const blob=file.slice(start,Math.min(start+partSize,file.size));const r=await fetch(API+'/api/files/part',{method:'PUT',headers:{Authorization:'Bearer '+getToken(),'X-Upload-Id':init.upload_id,'X-Part-Number':String(num)},body:blob});const d=await r.json();if(!r.ok)throw Error(d.error||'فشل رفع جزء');parts.push({part_number:num,etag:d.etag});bar.style.width=Math.min(100,Math.round((start+blob.size)/file.size*100))+'%';uploadMsg.textContent=`جارٍ الرفع ${Math.round((start+blob.size)/file.size*100)}%`; }await api('/api/files/complete',{method:'POST',body:JSON.stringify({upload_id:init.upload_id,parts})});msg(uploadMsg,'تم رفع الملف ونشره للفصل المحدد بنجاح',true);fileForm.reset();}catch(err){msg(uploadMsg,'تعذر إكمال الرفع: '+err.message+' — قد تحتاج إعادة المحاولة');}finally{uploadBtn.disabled=false}}}
-async function library(){view.innerHTML='<section class=card><h2>مكتبة الملفات</h2><label>الفصل</label><select id=lClass><option value=11>1/1</option><option value=12>1/2</option><option value=13>1/3</option></select><button onclick=loadLibrary()>عرض</button><div id=lList></div></section>';loadLibrary()}
-async function loadLibrary(){try{const d=await api('/api/files?class_id='+lClass.value);lList.innerHTML=d.files.length?d.files.map(f=>`<div class=file-row><div><b>${esc(f.title)}</b><div class=muted>${esc(f.subject)} · ${esc(f.category)} · ${className(f.class_id)} · ${(f.size/1048576).toFixed(1)}MB</div></div><button class=danger onclick="removeFile('${f.id}')">حذف</button></div>`).join(''):'لا توجد ملفات في الفصل المختار.'}catch(e){lList.textContent=e.message}}
-async function removeFile(id){if(!confirm('حذف الملف من الفصل؟'))return;try{await api('/api/files/'+id,{method:'DELETE'});loadLibrary()}catch(e){alert(e.message)}}
-function announcementForm(){view.innerHTML='<section class=card><h2>نشر إعلان</h2><form id=annForm><label>الفصل المستهدف</label><select id=aClass><option value=11>1/1</option><option value=12>1/2</option><option value=13>1/3</option><option value=all>كل الفصول</option></select><label>عنوان الإعلان</label><input id=aTitle required><label>الرسالة</label><textarea id=aBody rows=4 required></textarea><button>نشر الإعلان</button><div id=aMsg></div></form></section>';annForm.onsubmit=async e=>{e.preventDefault();try{await api('/api/announcements',{method:'POST',body:JSON.stringify({class_id:aClass.value,title:aTitle.value,body:aBody.value})});msg(aMsg,'تم نشر الإعلان',true);annForm.reset()}catch(err){msg(aMsg,err.message)}}}
-async function results(){view.innerHTML='<section class=card><h2>متابعة النتائج</h2><label>الفصل</label><select id=rClass><option value=11>1/1</option><option value=12>1/2</option><option value=13>1/3</option></select><button onclick=loadResults()>عرض</button><div id=rList></div></section>';loadResults()}
-async function loadResults(){try{const d=await api('/api/results?class_id='+rClass.value);rList.innerHTML=d.results.length?d.results.map(r=>`<div class=file-row><div><b>${esc(r.display_name)}</b><div class=muted>${esc(r.exam_title)} · ${r.score}/${r.total}</div></div></div>`).join(''):'لا توجد نتائج بعد.'}catch(e){rList.textContent=e.message}}
-async function messages(){view.innerHTML='<section class=card><h2>رسائل الفصول</h2><label>الفصل</label><select id=mClass><option value=11>1/1</option><option value=12>1/2</option><option value=13>1/3</option></select><button onclick=loadMessages()>عرض</button><div id=mList></div></section>';loadMessages()}
-async function loadMessages(){try{const d=await api('/api/messages?class_id='+mClass.value);mList.innerHTML=d.messages.length?d.messages.map(m=>`<article class=card><b>رسالة · ${className(m.class_id)}</b><p>${esc(m.body)}</p><small>${m.created_at}</small>${m.sender_id==='admin'?'':`<textarea id=reply_${m.id} placeholder=اكتب-الرد></textarea><button onclick=replyMessage('${m.id}','${m.class_id}')>رد</button>`}</article>`).join(''):'لا توجد رسائل.'}catch(e){mList.textContent=e.message}}
-function className(id){return ({11:'1/1',12:'1/2',13:'1/3'})[id]||id}function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+const byId = id => document.getElementById(id);
+const loginPanel = byId('login');
+const panel = byId('panel');
+const view = byId('view');
+const loginBtn = byId('loginBtn');
+const adminPass = byId('adminPass');
+const loginMsg = byId('loginMsg');
+const logoutBtn = byId('logout');
 
-async function replyMessage(id,cls){const el=document.getElementById('reply_'+id);try{await api('/api/messages',{method:'POST',body:JSON.stringify({class_id:cls,recipient_id:id,body:el.value})});alert('تم إرسال الرد');loadMessages()}catch(e){alert(e.message)}}
+if (localStorage.getItem('wbf_role') === 'admin' && getToken()) {
+  loginPanel.classList.add('hidden');
+  panel.classList.remove('hidden');
+  render('summary');
+}
+
+loginBtn.addEventListener('click', async () => {
+  loginBtn.disabled = true;
+  loginMsg.textContent = 'جارٍ التحقق...';
+  try {
+    const data = await api('/api/login', {
+      method: 'POST',
+      body: JSON.stringify({ role: 'admin', password: adminPass.value })
+    });
+    setSession(data);
+    loginPanel.classList.add('hidden');
+    panel.classList.remove('hidden');
+    render('summary');
+  } catch (error) {
+    msg(loginMsg, error.message);
+  } finally {
+    loginBtn.disabled = false;
+  }
+});
+
+adminPass.addEventListener('keydown', event => {
+  if (event.key === 'Enter') loginBtn.click();
+});
+logoutBtn.addEventListener('click', logout);
+document.querySelectorAll('[data-view]').forEach(button => {
+  button.addEventListener('click', () => render(button.dataset.view));
+});
+
+function render(section) {
+  if (section === 'summary') {
+    view.innerHTML = '<div class="card"><h1>أهلًا بالمايسترو</h1><p>لوحة موحّدة لإدارة الطلاب والمدرسين ومحتوى الفصول الثلاثة من مكان واحد.</p><div class="grid"><div class="card"><h2>1/1</h2><p>موقع الفصل الأول</p></div><div class="card"><h2>1/2</h2><p>موقع الفصل الثاني</p></div><div class="card"><h2>1/3</h2><p>موقع الفصل الثالث</p></div></div><p class="muted">استخدم الأقسام من القائمة لإدارة الحسابات والنتائج والرسائل. رفع الملفات والإعلانات معطلان مؤقتًا.</p></div>';
+  } else if (section === 'users') {
+    users();
+  } else if (['upload', 'library', 'announcements'].includes(section)) {
+    disabledSection(section);
+  } else if (section === 'results') {
+    results();
+  } else if (section === 'messages') {
+    messages();
+  }
+}
+
+async function users() {
+  view.innerHTML = '<section class="card"><h2>إنشاء حساب</h2><form id="userForm"><label>نوع الحساب</label><select id="uRole"><option value="student">طالب</option><option value="teacher">مدرس</option></select><label>الفصل</label><select id="uClass"><option value="11">1/1</option><option value="12">1/2</option><option value="13">1/3</option></select><label>اسم المستخدم (بالإنجليزية يفضل)</label><input id="uName" required><label>الاسم المعروض</label><input id="uDisplay" required><label>كلمة المرور (4 أحرف أو أكثر)</label><input id="uPass" minlength="4" required><label>المادة (للمدرسين)</label><input id="uSubject" placeholder="رياضيات"><button type="submit">إضافة الحساب</button><div id="uMsg"></div></form></section><section class="card"><h2>الحسابات الحالية</h2><div id="userList">جارٍ التحميل...</div></section>';
+  byId('userForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const status = byId('uMsg');
+    try {
+      await api('/api/users', {
+        method: 'POST',
+        body: JSON.stringify({
+          role: byId('uRole').value,
+          class_id: byId('uClass').value,
+          username: byId('uName').value.trim(),
+          display_name: byId('uDisplay').value.trim(),
+          password: byId('uPass').value,
+          subject: byId('uSubject').value.trim()
+        })
+      });
+      msg(status, 'تم إنشاء الحساب', true);
+      form.reset();
+      loadUsers();
+    } catch (error) {
+      msg(status, error.message);
+    }
+  });
+  loadUsers();
+}
+
+async function loadUsers() {
+  const list = byId('userList');
+  if (!list) return;
+  try {
+    const data = await api('/api/users');
+    list.innerHTML = data.users.length
+      ? data.users.map(user => `<div class="file-row"><div><b>${esc(user.display_name)}</b><div class="muted">${esc(user.username)} · ${user.role === 'student' ? 'طالب' : 'مدرس'} · فصل ${className(user.class_id)} ${user.subject ? '· ' + esc(user.subject) : ''}</div></div><button class="danger" type="button" onclick="deleteUser('${esc(user.id)}')">حذف</button></div>`).join('')
+      : 'لا توجد حسابات حتى الآن.';
+  } catch (error) {
+    list.textContent = error.message;
+  }
+}
+
+async function deleteUser(userId) {
+  if (!confirm('حذف الحساب؟')) return;
+  try {
+    await api('/api/users/' + encodeURIComponent(userId), { method: 'DELETE' });
+    loadUsers();
+  } catch (error) {
+    alert(error.message);
+  }
+}
+
+async function results() {
+  view.innerHTML = '<section class="card"><h2>متابعة النتائج</h2><label>الفصل</label><select id="rClass"><option value="11">1/1</option><option value="12">1/2</option><option value="13">1/3</option></select><button id="showResults" type="button">عرض</button><div id="rList"></div></section>';
+  byId('showResults').addEventListener('click', loadResults);
+  loadResults();
+}
+
+async function loadResults() {
+  const list = byId('rList');
+  if (!list) return;
+  try {
+    const data = await api('/api/results?class_id=' + byId('rClass').value);
+    list.innerHTML = data.results.length
+      ? data.results.map(result => `<div class="file-row"><div><b>${esc(result.display_name)}</b><div class="muted">${esc(result.exam_title)} · ${result.score}/${result.total}</div></div></div>`).join('')
+      : 'لا توجد نتائج بعد.';
+  } catch (error) {
+    list.textContent = error.message;
+  }
+}
+
+async function messages() {
+  view.innerHTML = '<section class="card"><h2>رسائل الفصول</h2><label>الفصل</label><select id="mClass"><option value="11">1/1</option><option value="12">1/2</option><option value="13">1/3</option></select><button id="showMessages" type="button">عرض</button><div id="mList"></div></section>';
+  byId('showMessages').addEventListener('click', loadMessages);
+  loadMessages();
+}
+
+async function loadMessages() {
+  const list = byId('mList');
+  if (!list) return;
+  try {
+    const data = await api('/api/messages?class_id=' + byId('mClass').value);
+    list.innerHTML = data.messages.length
+      ? data.messages.map(message => {
+          const reply = message.sender_id === 'admin' ? '' : `<textarea id="reply_${esc(message.id)}" placeholder="اكتب الرد"></textarea><button type="button" onclick="replyMessage('${esc(message.id)}','${esc(message.class_id)}','${esc(message.sender_id)}')">رد على ${esc(message.sender_name || 'صاحب الرسالة')}</button>`;
+          return `<article class="card"><b>${esc(message.sender_name || 'رسالة')}</b><p>${esc(message.body)}</p><small>${esc(message.created_at || '')}</small>${reply}</article>`;
+        }).join('')
+      : 'لا توجد رسائل.';
+  } catch (error) {
+    list.textContent = error.message;
+  }
+}
+
+async function replyMessage(messageId, classId, recipientId) {
+  const field = byId('reply_' + messageId);
+  const body = field?.value.trim() || '';
+  if (!body) {
+    alert('اكتب الرد أولًا');
+    return;
+  }
+  try {
+    await api('/api/messages', {
+      method: 'POST',
+      body: JSON.stringify({ class_id: classId, recipient_id: recipientId, body })
+    });
+    alert('تم إرسال الرد');
+    loadMessages();
+  } catch (error) {
+    alert(error.message);
+  }
+}
+
+function disabledSection(section) {
+  const names = { upload: 'رفع الملفات', library: 'مكتبة الملفات', announcements: 'الإعلانات' };
+  view.innerHTML = `<section class="card"><h2>${names[section]}</h2><p class="muted">هذا القسم معطل مؤقتًا في إعداد WBF الحالي. سيتم تفعيله بعد تجهيز واختبار خدمة التخزين والإعلانات.</p></section>`;
+}
+
+function className(id) {
+  return ({ 11: '1/1', 12: '1/2', 13: '1/3' })[id] || id;
+}
+
+function esc(value) {
+  return String(value ?? '').replace(/[&<>"']/g, character => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[character]);
+}
+
+window.deleteUser = deleteUser;
+window.replyMessage = replyMessage;
+            

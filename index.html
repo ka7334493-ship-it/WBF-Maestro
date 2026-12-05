@@ -1,1 +1,69 @@
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>WBF Maestro</title><link rel="stylesheet" href="shared/style.css"><script src="shared/config.js"></script><script src="shared/common.js"></script></head><body><header><div><div class="brand">WBF · MAESTRO</div><small>مركز إدارة المنظومة — لوحة المايسترو</small></div><span class="muted">الإدارة المركزية</span></header><main><section id="login" class="card"><h1>دخول المايسترو</h1><p class="muted">الموقع الإداري منفصل عن مواقع الفصول.</p><label>كلمة مرور الإدارة</label><input id="adminPass" type="password" autocomplete="current-password"><button id="loginBtn">دخول</button><div id="loginMsg"></div></section><section id="panel" class="hidden"><nav><button data-view="summary">الرئيسية</button><button data-view="users">إدارة الحسابات (طلاب ومدرسين)</button><button data-view="upload">رفع ملفات</button><button data-view="library">مكتبة الملفات</button><button data-view="announcements">الإعلانات</button><button data-view="results">النتائج</button><button data-view="messages">الرسائل</button><button id="logout" class="secondary">خروج</button></nav><div id="view"></div></section></main><script src="app.js"></script></body></html>
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#11152b">
+  <title>WBF Maestro | الإدارة المركزية</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="shared/style.css">
+  <script src="shared/config.js"></script>
+  <script src="shared/common.js"></script>
+</head>
+<body>
+  <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="WBF Maestro">
+      <span class="brand-mark">W</span><span><b>WBF</b><small>MAESTRO · الإدارة المركزية</small></span>
+    </a>
+    <div class="topbar-side"><span class="status-dot"></span><span>نظام إدارة المنظومة</span></div>
+  </header>
+
+  <main class="shell">
+    <section id="login" class="login-wrap">
+      <div class="login-art">
+        <div class="eyebrow">WE BUILD FUTURE</div>
+        <h1>إدارة منظومة<br><span>WBF التعليمية</span></h1>
+        <p>من مكان واحد، تابع حسابات الطلاب والمدرسين ورسائل الفصول ونتائجهم.</p>
+        <div class="login-orbit"><div class="orbit-core">WBF</div><i></i><i></i><i></i></div>
+      </div>
+      <form id="loginForm" class="login-card">
+        <div class="section-kicker">بوابة الإدارة</div>
+        <h2>مرحبًا بعودتك</h2>
+        <p class="muted">أدخل كلمة مرور الإدارة للمتابعة.</p>
+        <label for="adminPass">كلمة مرور المايسترو</label>
+        <input id="adminPass" type="password" autocomplete="current-password" required placeholder="أدخل كلمة المرور">
+        <button id="loginBtn" class="primary-btn" type="submit"><span>دخول لوحة الإدارة</span><span aria-hidden="true">←</span></button>
+        <div id="loginMsg" class="notice" role="status"></div>
+        <small class="security-note">اتصال آمن · WBF Central</small>
+      </form>
+    </section>
+
+    <section id="panel" class="app-layout hidden">
+      <aside class="sidebar">
+        <div class="sidebar-heading"><span class="avatar">W</span><div><b>WBF Maestro</b><small>مدير المنظومة</small></div></div>
+        <div class="nav-caption">القائمة الرئيسية</div>
+        <nav id="mainNav" class="main-nav">
+          <button class="nav-item active" data-view="summary"><span class="nav-icon">⌂</span>الرئيسية</button>
+          <button class="nav-item" data-view="users"><span class="nav-icon">♙</span>إدارة الحسابات</button>
+          <button class="nav-item" data-view="messages"><span class="nav-icon">✉</span>رسائل الفصول</button>
+          <button class="nav-item" data-view="results"><span class="nav-icon">▤</span>النتائج</button>
+          <div class="nav-caption nav-caption-spaced">خدمات المحتوى</div>
+          <button class="nav-item" data-view="upload"><span class="nav-icon">⇧</span>رفع الملفات</button>
+          <button class="nav-item" data-view="library"><span class="nav-icon">▣</span>مكتبة الملفات</button>
+          <button class="nav-item" data-view="announcements"><span class="nav-icon">◉</span>الإعلانات</button>
+        </nav>
+        <button id="logout" class="logout-btn"><span>↪</span>تسجيل الخروج</button>
+      </aside>
+      <section class="workspace">
+        <div class="workspace-head"><div><div class="section-kicker">WBF CONTROL CENTER</div><h1 id="pageTitle">الرئيسية</h1></div><div class="admin-chip"><span class="status-dot"></span>متصل كمسؤول</div></div>
+        <div id="view" aria-live="polite"></div>
+        <footer>WBF · WE BUILD FUTURE <span>لوحة الإدارة المركزية</span></footer>
+      </section>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

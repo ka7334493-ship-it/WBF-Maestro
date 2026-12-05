@@ -1,7 +1,10 @@
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
-  const { api, setSession, clearSession, getToken } = window.WBF;
+  const api = (path, options = {}) => window.WBF.api(path, options);
+  const setSession = data => window.WBF.setSession(data);
+  const clearSession = () => window.WBF.clearSession();
+  const getToken = () => window.WBF.getToken();
   const TITLES = { summary:'الرئيسية', users:'إدارة الحسابات', messages:'رسائل الفصول', results:'نتائج الطلاب', upload:'رفع الملفات', library:'مكتبة الملفات', announcements:'الإعلانات' };
   const SUBTITLES = { summary:'نظرة عامة على منظومة WBF', users:'إنشاء ومتابعة حسابات الطلاب والمدرسين', messages:'متابعة رسائل الفصول والرد عليها', results:'متابعة درجات ونتائج الطلاب', upload:'رفع الملفات', library:'مكتبة الملفات', announcements:'إعلانات المنظومة' };
   const CLASS_OPTIONS = '<option value="11">1/1</option><option value="12">1/2</option><option value="13">1/3</option>';
@@ -49,4 +52,3 @@
   $('mainNav').addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(b)render(b.dataset.view);});
   if(localStorage.getItem('wbf_role')==='admin'&&getToken())showPanel();else showLogin();
 })();
-    

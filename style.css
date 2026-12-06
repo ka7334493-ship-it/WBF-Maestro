@@ -25,3 +25,4 @@
 /* Maestro as a page-based mobile admin panel */
 .workspace{min-width:0}.workspace-head{position:sticky;top:0;z-index:12;background:#101426ed;backdrop-filter:blur(12px);padding:14px 0}.workspace #view{min-height:calc(100dvh - 160px)}.sidebar{height:100dvh;min-height:0;overflow-y:auto}.nav-list{display:flex;flex-direction:column;gap:5px}.nav-item{min-height:45px;text-align:right}.card{margin-bottom:16px}.admin-menu-toggle{font-weight:800}
 @media(max-width:900px){.workspace{padding:0 14px}.workspace-head{gap:10px}.workspace-head>div:first-of-type{min-width:0}.workspace-head h1{font-size:1.25rem}.workspace #view{padding-bottom:35px}.sidebar{height:calc(100dvh - 20px);top:10px;bottom:10px}}
+.admin-announcement-poster{display:block;width:100%;max-height:360px;object-fit:contain;border-radius:12px;margin:10px 0;background:#090909}

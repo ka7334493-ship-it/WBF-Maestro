@@ -296,6 +296,12 @@
   document.addEventListener('click',e=>{if(e.target.closest('button,.nav-item,.logout-btn'))playAdminSound();});
   $('loginForm').addEventListener('submit',async e=>{e.preventDefault();const button=$('loginBtn');button.disabled=true;notice($('loginMsg'),'جارٍ التحقق من كلمة المرور...');try{const d=await api('/api/login',{method:'POST',body:JSON.stringify({role:'admin',password:$('adminPass').value})});if(!d.token||d.role!=='admin')throw new Error('استجابة تسجيل الدخول غير مكتملة');setSession(d);currentView='summary';showPanel();}catch(err){notice($('loginMsg'),err.message,'error');}finally{button.disabled=false;}});
   $('logout').addEventListener('click',()=>{clearSession();showLogin();$('adminPass').value='';});
-  $('mainNav').addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(b)render(b.dataset.view);});
+  const adminSidebar=document.querySelector('.sidebar');
+  const adminShade=$('adminSideShade');
+  const closeAdminMenu=()=>{adminSidebar?.classList.remove('mobile-open');adminShade?.classList.remove('show');};
+  $('adminMenuToggle')?.addEventListener('click',()=>{adminSidebar?.classList.toggle('mobile-open');adminShade?.classList.toggle('show');});
+  adminShade?.addEventListener('click',closeAdminMenu);
+  $('mainNav').addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(b){render(b.dataset.view);closeAdminMenu();}});
+
   if(localStorage.getItem('wbf_role')==='admin'&&getToken())showPanel();else showLogin();
 })();

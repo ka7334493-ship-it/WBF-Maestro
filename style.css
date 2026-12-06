@@ -21,3 +21,7 @@
 /* Mobile navigation: dedicated slide-out side menu */
 .admin-menu-toggle{display:none!important}.sidebar-shade{display:none}
 @media(max-width:900px){.dashboard{display:block}.admin-menu-toggle{display:inline-flex!important;align-items:center;gap:8px;background:#8957ed22!important;border:1px solid #a98aff55!important;color:#e9ddff!important;border-radius:11px;padding:9px 12px!important;white-space:nowrap}.workspace-head{flex-wrap:wrap}.sidebar{position:fixed!important;z-index:60;top:12px;bottom:12px;right:12px;width:min(290px,calc(100vw - 48px));min-height:0!important;max-height:calc(100dvh - 24px);overflow:auto;transform:translateX(calc(100% + 24px));transition:transform .22s ease}.sidebar.mobile-open{transform:translateX(0)}.sidebar-shade.show{display:block;position:fixed;inset:0;background:#0009;z-index:55}.workspace{min-width:0}}
+
+/* Maestro as a page-based mobile admin panel */
+.workspace{min-width:0}.workspace-head{position:sticky;top:0;z-index:12;background:#101426ed;backdrop-filter:blur(12px);padding:14px 0}.workspace #view{min-height:calc(100dvh - 160px)}.sidebar{height:100dvh;min-height:0;overflow-y:auto}.nav-list{display:flex;flex-direction:column;gap:5px}.nav-item{min-height:45px;text-align:right}.card{margin-bottom:16px}.admin-menu-toggle{font-weight:800}
+@media(max-width:900px){.workspace{padding:0 14px}.workspace-head{gap:10px}.workspace-head>div:first-of-type{min-width:0}.workspace-head h1{font-size:1.25rem}.workspace #view{padding-bottom:35px}.sidebar{height:calc(100dvh - 20px);top:10px;bottom:10px}}

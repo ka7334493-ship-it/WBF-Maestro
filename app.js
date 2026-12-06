@@ -30,9 +30,24 @@
     return disabledView(currentView);
   }
   async function summary() {
-    $('view').innerHTML = '<div class="stats-grid"><div class="stat-card"><small>الفصول المرتبطة</small><strong>03</strong></div><div class="stat-card"><small>أنواع الحسابات</small><strong>02</strong></div><div class="stat-card"><small>حالة لوحة الإدارة</small><strong class="success-text">متصلة</strong></div></div><section class="card"><div class="section-head"><h2>مرحبًا بك في WBF Maestro</h2><span class="section-kicker">CONTROL CENTER</span></div><p class="muted">من هنا يمكنك إدارة حسابات الطلاب والمدرسين، ومتابعة رسائل الفصول ونتائجهم.</p><div class="class-grid"><div class="class-tile"><b>1/1</b><span>الفصل الأول الثانوي</span></div><div class="class-tile"><b>1/2</b><span>الفصل الثاني الثانوي</span></div><div class="class-tile"><b>1/3</b><span>الفصل الثالث الثانوي</span></div></div></section>';
-
-    try { const d = await api('/api/users'); cachedUsers = Array.isArray(d.users) ? d.users : []; const stats = $('view').querySelectorAll('.stat-card strong'); if (stats[1]) stats[1].textContent = new Set(cachedUsers.map(x=>x.role)).size || '02'; } catch { /* dashboard remains usable */ }
+    $('view').innerHTML = '<div class="stats-grid"><div class="stat-card"><small>الطلاب المستخدمون</small><strong id="statStudents">—</strong></div><div class="stat-card"><small>نتائج 90% فأكثر</small><strong id="statAbove90">—</strong></div><div class="stat-card"><small>درجات نهائية</small><strong id="statFullMarks">—</strong></div></div><div class="stats-grid"><div class="stat-card"><small>متوسط درجات الامتحانات</small><strong id="statAverage">—</strong></div><div class="stat-card"><small>المستوى الدراسي العام</small><strong id="statLevel">—</strong></div><div class="stat-card"><small>عدد محاولات الامتحان</small><strong id="statAttempts">—</strong></div></div><section class="card"><div class="section-head"><h2>مؤشرات نشاط المنظومة</h2><span class="section-kicker">WBF ANALYTICS</span></div><div class="class-grid"><div class="class-tile"><span>أكثر شخص نشاطًا</span><b id="statActiveName">—</b><small id="statActiveCount" class="muted">—</small></div><div class="class-tile"><span>المادة الأكثر تفضيلًا</span><b id="statPreferred">—</b><small id="statPreferredCount" class="muted">—</small></div><div class="class-tile"><span>الفصول المرتبطة</span><b>3</b><small>1/1 · 1/2 · 1/3</small></div></div></section><section class="card"><div class="section-head"><h2>مرحبًا بك في WBF Maestro</h2><span class="section-kicker">CONTROL CENTER</span></div><p class="muted">هذه لوحة قيادة إدارية تعرض مؤشرات فعلية من الحسابات والرسائل والإعلانات ونتائج الامتحانات. عند عدم وجود بيانات ستظهر بوضوح بدل عرض أرقام تقديرية.</p></section>';
+    try {
+      const [d,u] = await Promise.all([api('/api/admin/stats'),api('/api/users')]);
+      cachedUsers = Array.isArray(u.users) ? u.users : [];
+      const put = (id,value) => { const el=$(id); if(el) el.textContent=value; };
+      put('statStudents',d.students ?? 0);
+      put('statAbove90',d.above90 ?? 0);
+      put('statFullMarks',d.fullMarks ?? 0);
+      put('statAverage',d.attempts ? (d.averagePercent+'%') : 'لا توجد نتائج');
+      put('statLevel',d.academicLevel || 'لا توجد بيانات');
+      put('statAttempts',d.attempts ?? 0);
+      put('statActiveName',d.mostActive?.name || 'لا يوجد نشاط بعد');
+      put('statActiveCount',d.mostActive ? ('@'+d.mostActive.username+' · '+d.mostActive.activity+' نشاط') : 'لا توجد بيانات نشاط');
+      put('statPreferred',d.preferredSubject || 'لا توجد بيانات');
+      put('statPreferredCount',d.preferredSubjectCount ? (d.preferredSubjectCount+' طالب') : 'لم يحدد الطلاب مادة مفضلة بعد');
+    } catch(err) {
+      const view=$('view'); if(view)view.insertAdjacentHTML('beforeend','<p class="notice error">تعذر تحميل الإحصائيات: '+esc(err.message)+'</p>');
+    }
   }
   async function createUserView() {
     $('view').innerHTML = '<section class="card"><div class="section-head"><h2>إضافة حساب جديد</h2><span class="section-kicker">CREATE ACCOUNT</span></div><div class="row-actions account-tabs"><button type="button" class="account-tab active" data-account-role="student">إضافة طالب</button><button type="button" class="account-tab secondary" data-account-role="teacher">إضافة مدرس</button></div><div id="accountFormArea"></div></section>';

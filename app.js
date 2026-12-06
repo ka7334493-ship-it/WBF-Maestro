@@ -5,8 +5,8 @@
   const setSession = data => window.WBF.setSession(data);
   const clearSession = () => window.WBF.clearSession();
   const getToken = () => window.WBF.getToken();
-  const TITLES = { summary:'الرئيسية', users:'إدارة الحسابات', messages:'رسائل الفصول', results:'نتائج الطلاب', upload:'رفع الملفات', library:'مكتبة الملفات', announcements:'الإعلانات' };
-  const SUBTITLES = { summary:'نظرة عامة على منظومة WBF', users:'إنشاء ومتابعة حسابات الطلاب والمدرسين', messages:'متابعة رسائل الفصول والرد عليها', results:'متابعة درجات ونتائج الطلاب', upload:'رفع الملفات', library:'مكتبة الملفات', announcements:'إعلانات المنظومة' };
+  const TITLES = { summary:'الرئيسية', createUser:'إضافة حسابات', accounts:'الحسابات المسجلة', messages:'رسائل الفصول', results:'نتائج الطلاب', upload:'رفع الملفات', library:'مكتبة الملفات', announcements:'الإعلانات' };
+  const SUBTITLES = { summary:'نظرة عامة على منظومة WBF', createUser:'إنشاء حسابات الطلاب والمدرسين', accounts:'عرض الحسابات المسجلة وإدارتها', messages:'متابعة رسائل الفصول والرد عليها', results:'متابعة درجات ونتائج الطلاب', upload:'رفع الملفات', library:'مكتبة الملفات', announcements:'إعلانات المنظومة' };
   const CLASS_OPTIONS = '<option value="11">1/1</option><option value="12">1/2</option><option value="13">1/3</option>';
   let currentView = 'summary';
   let cachedUsers = [];
@@ -20,7 +20,8 @@
     currentView = TITLES[name] ? name : 'summary';
     $('pageTitle').textContent = TITLES[currentView]; $('pageSubtitle').textContent = SUBTITLES[currentView]; setNav(currentView);
     if (currentView === 'summary') return summary();
-    if (currentView === 'users') return usersView();
+    if (currentView === 'createUser') return createUserView();
+    if (currentView === 'accounts') return accountsView();
     if (currentView === 'messages') return messagesView();
     if (currentView === 'results') return resultsView();
     if (currentView === 'upload') return uploadView();
@@ -33,11 +34,14 @@
     $('view').querySelectorAll('[data-shortcut]').forEach(b => b.addEventListener('click', () => render(b.dataset.shortcut)));
     try { const d = await api('/api/users'); cachedUsers = Array.isArray(d.users) ? d.users : []; const stats = $('view').querySelectorAll('.stat-card strong'); if (stats[1]) stats[1].textContent = new Set(cachedUsers.map(x=>x.role)).size || '02'; } catch { /* dashboard remains usable */ }
   }
-  async function usersView() {
-    $('view').innerHTML = '<section class="card"><div class="section-head"><h2>إضافة حساب جديد</h2><span class="section-kicker">SEPARATE ACCOUNT FLOWS</span></div><div class="row-actions account-tabs"><button type="button" class="account-tab active" data-account-role="student">إضافة طالب</button><button type="button" class="account-tab secondary" data-account-role="teacher">إضافة مدرس</button></div><div id="accountFormArea"></div></section><section class="card"><div class="section-head"><h2>الحسابات الحالية</h2><button id="refreshUsers" class="secondary" type="button">تحديث القائمة</button></div><div id="userList" class="empty-state">جارٍ تحميل الحسابات...</div></section>';
+  async function createUserView() {
+    $('view').innerHTML = '<section class="card"><div class="section-head"><h2>إضافة حساب جديد</h2><span class="section-kicker">CREATE ACCOUNT</span></div><div class="row-actions account-tabs"><button type="button" class="account-tab active" data-account-role="student">إضافة طالب</button><button type="button" class="account-tab secondary" data-account-role="teacher">إضافة مدرس</button></div><div id="accountFormArea"></div></section>';
     document.querySelectorAll('[data-account-role]').forEach(btn=>btn.addEventListener('click',()=>renderAccountForm(btn.dataset.accountRole)));
-    $('refreshUsers').addEventListener('click',loadUsers);
     renderAccountForm('student');
+  }
+  async function accountsView() {
+    $('view').innerHTML = '<section class="card"><div class="section-head"><h2>الحسابات المسجلة</h2><button id="refreshUsers" class="secondary" type="button">تحديث القائمة</button></div><div id="userList" class="empty-state">جارٍ تحميل الحسابات...</div></section>';
+    $('refreshUsers').addEventListener('click',loadUsers);
     await loadUsers();
   }
   function renderAccountForm(role) {
@@ -66,7 +70,7 @@
     return (n / (1024 * 1024)).toFixed(1) + ' ميجابايت';
   }
   async function uploadView() {
-    $('view').innerHTML = '<section class="card"><div class="section-head"><h2>رفع ملف إلى المكتبة المركزية</h2><span class="section-kicker">CENTRAL LIBRARY</span></div><p class="muted">ارفع الملف مرة واحدة، ثم افتح المكتبة الإلكترونية لتحديد الفصول التي سيظهر فيها.</p><form id="fileUploadForm"><div class="form-grid"><div><label for="fSubject">المادة الدراسية</label><input id="fSubject" maxlength="100" placeholder="مثال: اللغة العربية" required></div><div><label for="fCategory">مكان ظهور الملف</label><select id="fCategory"><option>كتب الوزارة</option><option>شرح ومذكرة</option><option>الأداء الصفي</option><option>الأداء المنزلي</option><option>مراجعة</option><option>امتحانات</option><option>أخرى</option></select></div><div class="full"><label for="fTitle">اسم الملف الظاهر</label><input id="fTitle" maxlength="180" required></div><div class="full"><label for="fFile">ملف PDF — الحد الأقصى 500 ميجابايت</label><input id="fFile" type="file" accept="application/pdf,.pdf" required><small id="fFileInfo" class="muted">لم يتم اختيار ملف.</small></div><div class="full"><button id="startUpload" type="submit">رفع إلى المكتبة المركزية</button><div id="uploadProgressWrap" class="upload-progress hidden"><div class="progress-top"><span id="uploadProgressText">جاهز</span><b id="uploadPercent">0%</b></div><progress id="uploadProgress" max="100" value="0"></progress></div><div id="uploadMsg" class="notice" role="status" aria-live="polite"></div></div></div></form></section>';
+    $('view').innerHTML = '<section class="card"><div class="section-head"><h2>رفع ملف إلى المكتبة المركزية</h2><span class="section-kicker">CENTRAL LIBRARY</span></div><p class="muted">ارفع الملف مرة واحدة، ثم افتح المكتبة الإلكترونية لتحديد الفصول التي سيظهر فيها.</p><form id="fileUploadForm"><div class="form-grid"><div><label for="fSubject">المادة الدراسية</label><input id="fSubject" maxlength="100" placeholder="مثال: اللغة العربية" required></div><div><label for="fCategory">مكان ظهور الملف</label><select id="fCategory"><option>كتب الوزارة</option><option>الأداء الصفي</option><option>الأداء المنزلي</option><option>الملخصات والمراجعة</option><option>الفيديوهات</option><option>الامتحانات</option></select></div><div class="full"><label for="fTitle">اسم الملف الظاهر</label><input id="fTitle" maxlength="180" required></div><div class="full"><label for="fFile">ملف PDF — الحد الأقصى 500 ميجابايت</label><input id="fFile" type="file" accept="application/pdf,.pdf" required><small id="fFileInfo" class="muted">لم يتم اختيار ملف.</small></div><div class="full"><button id="startUpload" type="submit">رفع إلى المكتبة المركزية</button><div id="uploadProgressWrap" class="upload-progress hidden"><div class="progress-top"><span id="uploadProgressText">جاهز</span><b id="uploadPercent">0%</b></div><progress id="uploadProgress" max="100" value="0"></progress></div><div id="uploadMsg" class="notice" role="status" aria-live="polite"></div></div></div></form></section>';
     $('fFile').addEventListener('change',()=>{const file=$('fFile').files&&$('fFile').files[0];$('fFileInfo').textContent=file?file.name+' · '+formatBytes(file.size):'لم يتم اختيار ملف.';if(file&&file.size>524288000)notice($('uploadMsg'),'حجم الملف أكبر من 500 ميجابايت.','error');else notice($('uploadMsg'),'');});
     $('fileUploadForm').addEventListener('submit',uploadFile);
   }

@@ -34,9 +34,16 @@
     try { const d = await api('/api/users'); cachedUsers = Array.isArray(d.users) ? d.users : []; const stats = $('view').querySelectorAll('.stat-card strong'); if (stats[1]) stats[1].textContent = new Set(cachedUsers.map(x=>x.role)).size || '02'; } catch { /* dashboard remains usable */ }
   }
   async function usersView() {
-    $('view').innerHTML = `<section class="card"><div class="section-head"><h2>إنشاء حساب جديد</h2><span class="section-kicker">NEW ACCOUNT</span></div><form id="userForm"><div class="form-grid"><div><label for="uRole">نوع الحساب</label><select id="uRole"><option value="student">طالب</option><option value="teacher">مدرس</option></select></div><div><label for="uClass">الفصل</label><select id="uClass">${CLASS_OPTIONS}</select></div><div><label for="uName">اسم المستخدم</label><input id="uName" autocomplete="off" required></div><div><label for="uDisplay">الاسم المعروض</label><input id="uDisplay" required></div><div><label for="uPass">كلمة المرور (4 أحرف على الأقل)</label><input id="uPass" type="password" minlength="4" required></div><div><label for="uSubject">المادة (للمدرسين)</label><input id="uSubject" placeholder="مثال: الرياضيات"></div><div class="full"><button id="createUserBtn" type="submit">إنشاء الحساب</button><div id="uMsg" class="notice" role="status"></div></div></div></form></section><section class="card"><div class="section-head"><h2>الحسابات الحالية</h2><button id="refreshUsers" class="secondary" type="button">تحديث القائمة</button></div><div id="userList" class="empty-state">جارٍ تحميل الحسابات...</div></section>`;
-    $('userForm').addEventListener('submit', async e => { e.preventDefault(); const b=$('createUserBtn'); b.disabled=true; notice($('uMsg'),'جارٍ إنشاء الحساب...'); try { await api('/api/users',{method:'POST',body:JSON.stringify({role:$('uRole').value,class_id:$('uClass').value,username:$('uName').value.trim(),display_name:$('uDisplay').value.trim(),password:$('uPass').value,subject:$('uSubject').value.trim()})}); $('userForm').reset(); notice($('uMsg'),'تم إنشاء الحساب بنجاح.','ok'); await loadUsers(); } catch(err) { notice($('uMsg'),err.message,'error'); } finally { b.disabled=false; } });
-    $('refreshUsers').addEventListener('click',loadUsers); await loadUsers();
+    $('view').innerHTML = '<section class="card"><div class="section-head"><h2>إضافة حساب جديد</h2><span class="section-kicker">SEPARATE ACCOUNT FLOWS</span></div><div class="row-actions account-tabs"><button type="button" class="account-tab active" data-account-role="student">إضافة طالب</button><button type="button" class="account-tab secondary" data-account-role="teacher">إضافة مدرس</button></div><div id="accountFormArea"></div></section><section class="card"><div class="section-head"><h2>الحسابات الحالية</h2><button id="refreshUsers" class="secondary" type="button">تحديث القائمة</button></div><div id="userList" class="empty-state">جارٍ تحميل الحسابات...</div></section>';
+    document.querySelectorAll('[data-account-role]').forEach(btn=>btn.addEventListener('click',()=>renderAccountForm(btn.dataset.accountRole)));
+    $('refreshUsers').addEventListener('click',loadUsers);
+    renderAccountForm('student');
+    await loadUsers();
+  }
+  function renderAccountForm(role) {
+    document.querySelectorAll('[data-account-role]').forEach(btn=>{const active=btn.dataset.accountRole===role;btn.classList.toggle('active',active);btn.classList.toggle('secondary',!active);});
+    $('accountFormArea').innerHTML = '<form id="userForm"><div class="form-grid"><div><label for="uClass">الفصل</label><select id="uClass">' + CLASS_OPTIONS + '</select></div><div><label for="uName">اسم المستخدم</label><input id="uName" autocomplete="off" required></div><div><label for="uDisplay">اسم الطالب/المدرس</label><input id="uDisplay" required></div><div><label for="uPass">كلمة المرور (4 أحرف على الأقل)</label><input id="uPass" type="password" minlength="4" required></div>' + (role==='teacher'?'<div class="full"><label for="uSubject">المادة التي يدرسها</label><input id="uSubject" maxlength="100" placeholder="مثال: الرياضيات" required></div>':'') + '<div class="full"><button id="createUserBtn" type="submit">إنشاء حساب ' + (role==='teacher'?'المدرس':'الطالب') + '</button><div id="uMsg" class="notice" role="status"></div></div></div></form>';
+    $('userForm').addEventListener('submit',async e=>{e.preventDefault();const btn=$('createUserBtn');btn.disabled=true;notice($('uMsg'),'جارٍ إنشاء الحساب...');try{await api('/api/users',{method:'POST',body:JSON.stringify({role,class_id:$('uClass').value,username:$('uName').value.trim(),display_name:$('uDisplay').value.trim(),password:$('uPass').value,subject:role==='teacher'?$('uSubject').value.trim():''})});$('userForm').reset();notice($('uMsg'),'تم إنشاء الحساب بنجاح.','ok');await loadUsers();}catch(err){notice($('uMsg'),err.message,'error');}finally{btn.disabled=false;}});
   }
   async function loadUsers() {
     const list=$('userList'); if(!list)return; list.className='empty-state'; list.textContent='جارٍ تحميل الحسابات...';
@@ -56,38 +63,16 @@
     return (n / (1024 * 1024)).toFixed(1) + ' ميجابايت';
   }
   async function uploadView() {
-    $('view').innerHTML = `<section class="card">
-      <div class="section-head"><h2>رفع ملف PDF جديد</h2><span class="section-kicker">UPLOAD TO WBF</span></div>
-      <p class="muted">ارفع ملفًا إلى الفصل المحدد. الحد الأقصى 200 ميجابايت.</p>
-      <form id="fileUploadForm">
-        <div class="form-grid">
-          <div><label for="fClass">الفصل المستهدف</label><select id="fClass">${CLASS_OPTIONS}</select></div>
-          <div><label for="fSubject">المادة الدراسية</label><input id="fSubject" maxlength="100" placeholder="مثال: اللغة العربية" required></div>
-          <div><label for="fCategory">تصنيف الملف</label><select id="fCategory"><option>كتاب الوزارة</option><option>شرح ومذكرة</option><option>واجبات وتدريبات</option><option>مراجعة</option><option>امتحانات</option><option>أخرى</option></select></div>
-          <div><label for="fTitle">اسم الملف الظاهر</label><input id="fTitle" maxlength="180" placeholder="مثال: الوحدة الأولى" required></div>
-          <div class="full"><label for="fFile">اختر ملف PDF</label><input id="fFile" type="file" accept="application/pdf,.pdf" required><small id="fFileInfo" class="muted">لم يتم اختيار ملف.</small></div>
-          <div class="full"><button id="startUpload" type="submit">بدء رفع الملف</button>
-            <div id="uploadProgressWrap" class="upload-progress hidden"><div class="progress-top"><span id="uploadProgressText">جاهز</span><b id="uploadPercent">0%</b></div><progress id="uploadProgress" max="100" value="0"></progress></div>
-            <div id="uploadMsg" class="notice" role="status" aria-live="polite"></div>
-          </div>
-        </div>
-      </form>
-    </section>`;
-    const fileInput = $('fFile');
-    fileInput.addEventListener('change', () => {
-      const f = fileInput.files && fileInput.files[0];
-      $('fFileInfo').textContent = f ? f.name + ' · ' + formatBytes(f.size) : 'لم يتم اختيار ملف.';
-      if (f && f.size > 209715200) notice($('uploadMsg'), 'حجم الملف أكبر من 200 ميجابايت.', 'error');
-      else notice($('uploadMsg'), '');
-    });
-    $('fileUploadForm').addEventListener('submit', uploadFile);
+    $('view').innerHTML = '<section class="card"><div class="section-head"><h2>رفع ملف إلى المكتبة المركزية</h2><span class="section-kicker">CENTRAL LIBRARY</span></div><p class="muted">ارفع الملف مرة واحدة، ثم افتح المكتبة الإلكترونية لتحديد الفصول التي سيظهر فيها.</p><form id="fileUploadForm"><div class="form-grid"><div><label for="fSubject">المادة الدراسية</label><input id="fSubject" maxlength="100" placeholder="مثال: اللغة العربية" required></div><div><label for="fCategory">مكان ظهور الملف</label><select id="fCategory"><option>كتب الوزارة</option><option>شرح ومذكرة</option><option>الأداء الصفي</option><option>الأداء المنزلي</option><option>مراجعة</option><option>امتحانات</option><option>أخرى</option></select></div><div class="full"><label for="fTitle">اسم الملف الظاهر</label><input id="fTitle" maxlength="180" required></div><div class="full"><label for="fFile">ملف PDF — الحد الأقصى 500 ميجابايت</label><input id="fFile" type="file" accept="application/pdf,.pdf" required><small id="fFileInfo" class="muted">لم يتم اختيار ملف.</small></div><div class="full"><button id="startUpload" type="submit">رفع إلى المكتبة المركزية</button><div id="uploadProgressWrap" class="upload-progress hidden"><div class="progress-top"><span id="uploadProgressText">جاهز</span><b id="uploadPercent">0%</b></div><progress id="uploadProgress" max="100" value="0"></progress></div><div id="uploadMsg" class="notice" role="status" aria-live="polite"></div></div></div></form></section>';
+    $('fFile').addEventListener('change',()=>{const file=$('fFile').files&&$('fFile').files[0];$('fFileInfo').textContent=file?file.name+' · '+formatBytes(file.size):'لم يتم اختيار ملف.';if(file&&file.size>524288000)notice($('uploadMsg'),'حجم الملف أكبر من 500 ميجابايت.','error');else notice($('uploadMsg'),'');});
+    $('fileUploadForm').addEventListener('submit',uploadFile);
   }
   async function uploadFile(e) {
     e.preventDefault();
     const file = $('fFile').files && $('fFile').files[0];
     if (!file) return notice($('uploadMsg'), 'اختر ملف PDF أولًا.', 'error');
-    if (!file.name.toLowerCase().endsWith('.pdf') || file.size < 1 || file.size > 209715200) {
-      return notice($('uploadMsg'), 'اختر ملف PDF صالحًا لا يتجاوز 200 ميجابايت.', 'error');
+    if (!file.name.toLowerCase().endsWith('.pdf') || file.size < 1 || file.size > 524288000) {
+      return notice($('uploadMsg'), 'اختر ملف PDF صالحًا لا يتجاوز 500 ميجابايت.', 'error');
     }
     const firstBytes = new Uint8Array(await file.slice(0, 5).arrayBuffer());
     if (new TextDecoder().decode(firstBytes) !== '%PDF-') {
@@ -106,7 +91,7 @@
     notice($('uploadMsg'), 'جارٍ بدء عملية الرفع...');
     try {
       const init = await api('/api/files/init', { method: 'POST', body: JSON.stringify({
-        class_id: $('fClass').value,
+        class_id: 'all',
         subject: $('fSubject').value.trim(),
         category: $('fCategory').value,
         title: $('fTitle').value.trim(),
@@ -147,7 +132,7 @@
       progress.value = 100;
       percent.textContent = '100%';
       progressText.textContent = 'اكتمل الرفع';
-      notice($('uploadMsg'), 'تم رفع الملف وإضافته إلى مكتبة WBF بنجاح.', 'ok');
+      notice($('uploadMsg'), 'تم رفع الملف مرة واحدة إلى المكتبة المركزية. افتح المكتبة لتحديد الفصول.', 'ok');
       $('fileUploadForm').reset();
       $('fFileInfo').textContent = 'لم يتم اختيار ملف.';
     } catch (err) {
@@ -158,16 +143,8 @@
     }
   }
   async function libraryView() {
-    $('view').innerHTML = `<section class="card">
-      <div class="section-head"><h2>مكتبة ملفات WBF</h2><span class="section-kicker">FILE LIBRARY</span></div>
-      <div class="toolbar"><div><label for="libraryClass">اختر الفصل</label><select id="libraryClass">${CLASS_OPTIONS}</select></div><button id="refreshLibrary" type="button">تحديث المكتبة</button></div>
-      <div class="library-search"><label for="librarySearch">بحث بالاسم أو المادة أو التصنيف</label><input id="librarySearch" type="search" placeholder="اكتب كلمة للبحث..."></div>
-    </section>
-    <section class="card"><div id="libraryList" class="empty-state">جارٍ تحميل الملفات...</div></section>`;
-    $('libraryClass').addEventListener('change', loadLibrary);
-    $('refreshLibrary').addEventListener('click', loadLibrary);
-    $('librarySearch').addEventListener('input', filterLibrary);
-    await loadLibrary();
+    $('view').innerHTML = '<section class="card"><div class="section-head"><h2>المكتبة الإلكترونية المركزية</h2><span class="section-kicker">UPLOAD ONCE · PUBLISH TO CLASSES</span></div><p class="muted">كل ملف يظهر هنا مرة واحدة. افتح توزيع الفصول لتحديد أين يظهر للطلاب.</p><div class="toolbar"><div><label for="libraryClass">تصفية حسب الفصل</label><select id="libraryClass"><option value="all">كل الملفات</option>'+CLASS_OPTIONS+'</select></div><button id="refreshLibrary" type="button">تحديث المكتبة</button></div><div class="library-search"><label for="librarySearch">بحث بالاسم أو المادة أو التصنيف</label><input id="librarySearch" type="search" placeholder="اكتب كلمة للبحث..."></div></section><section class="card"><div id="libraryList" class="empty-state">جارٍ تحميل الملفات...</div></section>';
+    $('libraryClass').addEventListener('change',loadLibrary);$('refreshLibrary').addEventListener('click',loadLibrary);$('librarySearch').addEventListener('input',filterLibrary);await loadLibrary();
   }
   let libraryFiles = [];
   async function loadLibrary() {
@@ -188,20 +165,22 @@
     const list = $('libraryList');
     if (!list) return;
     const q = ($('librarySearch')?.value || '').trim().toLowerCase();
-    const rows = libraryFiles.filter(f => [f.title, f.subject, f.category].some(v => String(v || '').toLowerCase().includes(q)));
+    const cls=$('libraryClass')?.value||'all'; const rows = libraryFiles.filter(f => (cls==='all'||f.class_id===cls||(f.class_id==='all'&&String(f.target_classes||'').split(',').includes(cls))) && [f.title, f.subject, f.category].some(v => String(v || '').toLowerCase().includes(q)));
     if (!rows.length) {
       list.className = 'empty-state';
       list.textContent = libraryFiles.length ? 'لا توجد نتائج مطابقة للبحث.' : 'لا توجد ملفات مرفوعة لهذا الفصل حتى الآن.';
       return;
     }
     list.className = 'file-list';
-    list.innerHTML = rows.map(f => `<article class="file-row">
-      <div class="file-icon" aria-hidden="true">PDF</div>
-      <div class="file-info"><b>${esc(f.title)}</b><small>${esc(f.subject)} · ${esc(f.category)} · ${formatBytes(f.size)} · ${esc(className(f.class_id))}</small><small>${esc(f.created_at || '')}</small></div>
-      <div class="file-actions"><button type="button" data-download-file="${esc(f.id)}">تحميل</button><button type="button" class="danger" data-delete-file="${esc(f.id)}">حذف</button></div>
-    </article>`).join('');
+    list.innerHTML = rows.map(f => {const targets=f.class_id==='all'?String(f.target_classes||'').split(',').filter(Boolean):[String(f.class_id)];return '<article class="file-row"><div class="file-icon">PDF</div><div class="file-info"><b>'+esc(f.title)+'</b><small>'+esc(f.subject)+' · '+esc(f.category)+' · '+formatBytes(f.size)+'</small><small>منشور في: '+(targets.length?targets.map(className).join('، '):'غير منشور بعد')+' · '+esc(f.created_at||'')+'</small><div class="publish-targets">'+['11','12','13'].map(c=>'<label><input type="checkbox" data-target-file="'+esc(f.id)+'" value="'+c+'" '+(targets.includes(c)?'checked':'')+'> فصل '+className(c)+'</label>').join('')+'<button type="button" data-save-targets="'+esc(f.id)+'">حفظ توزيع الفصول</button></div></div><div class="file-actions"><button type="button" data-download-file="'+esc(f.id)+'">تحميل</button><button type="button" class="danger" data-delete-file="'+esc(f.id)+'">حذف</button></div></article>';}).join('');
+    list.querySelectorAll('[data-save-targets]').forEach(btn=>btn.addEventListener('click',()=>saveFileTargets(btn.dataset.saveTargets)));
     list.querySelectorAll('[data-download-file]').forEach(b => b.addEventListener('click', () => downloadFile(b.dataset.downloadFile)));
     list.querySelectorAll('[data-delete-file]').forEach(b => b.addEventListener('click', () => deleteFile(b.dataset.deleteFile)));
+  }
+  async function saveFileTargets(id) {
+    const targets=[...document.querySelectorAll('[data-target-file="'+CSS.escape(id)+'"]:checked')].map(x=>x.value);
+    try { await api('/api/files/'+encodeURIComponent(id)+'/assign',{method:'POST',body:JSON.stringify({target_classes:targets})}); await loadLibrary(); alert(targets.length?'تم تحديث توزيع الملف على الفصول.':'تم إلغاء نشر الملف من الفصول.'); }
+    catch(err){alert(err.message||'تعذر تحديث توزيع الملف.');}
   }
   async function downloadFile(id) {
     try {
@@ -293,15 +272,17 @@
         return;
       }
       list.className = '';
-      list.innerHTML = rows.map(item => `<article class="message-card">
-        <div class="section-head"><b>${esc(item.title)}</b><span class="badge">${item.class_id === 'all' ? 'كل الفصول' : 'فصل ' + esc(className(item.class_id))}</span></div>
-        <p class="message-body">${esc(item.body).replace(/\\n/g, '<br>')}</p>
-        <div class="message-meta">${esc(item.created_at || '')}</div>
-      </article>`).join('');
+      list.innerHTML = rows.map(item => '<article class="message-card"><div class="section-head"><b>'+esc(item.title)+'</b><span class="badge">'+(item.class_id === 'all' ? 'كل الفصول' : 'فصل ' + esc(className(item.class_id)))+'</span></div><p class="message-body">'+esc(item.body).replace(/\n/g,'<br>')+'</p><div class="message-meta">'+esc(item.created_at || '')+'</div><div class="row-actions"><button type="button" class="danger" data-delete-announcement="'+esc(item.id)+'">حذف الإعلان</button></div></article>').join('');
+      list.querySelectorAll('[data-delete-announcement]').forEach(btn=>btn.addEventListener('click',()=>deleteAnnouncement(btn.dataset.deleteAnnouncement)));
     } catch (err) {
       list.textContent = err.message;
       list.className = 'empty-state error-text';
     }
+  }
+  async function deleteAnnouncement(id) {
+    if(!confirm('هل تريد حذف هذا الإعلان نهائيًا؟')) return;
+    try { await api('/api/announcements/'+encodeURIComponent(id),{method:'DELETE'}); await loadAnnouncements(); notice($('aMsg'),'تم حذف الإعلان.','ok'); }
+    catch(err) { alert(err.message || 'تعذر حذف الإعلان.'); }
   }
   function disabledView(name) { const labels={upload:'رفع الملفات',library:'مكتبة الملفات',announcements:'الإعلانات'}; $('view').innerHTML=`<section class="card"><div class="section-head"><h2>${labels[name]}</h2><span class="badge red">متوقف مؤقتًا</span></div><div class="disabled-panel"><strong>هذا القسم غير متاح حاليًا</strong><p class="muted">تم إبقاء القسم معطّلًا حسب خطة تشغيل WBF الحالية. لم نحذف بياناته أو مساراته من الخادم.</p></div></section>`; }
   $('loginForm').addEventListener('submit',async e=>{e.preventDefault();const button=$('loginBtn');button.disabled=true;notice($('loginMsg'),'جارٍ التحقق من كلمة المرور...');try{const d=await api('/api/login',{method:'POST',body:JSON.stringify({role:'admin',password:$('adminPass').value})});if(!d.token||d.role!=='admin')throw new Error('استجابة تسجيل الدخول غير مكتملة');setSession(d);currentView='summary';showPanel();}catch(err){notice($('loginMsg'),err.message,'error');}finally{button.disabled=false;}});

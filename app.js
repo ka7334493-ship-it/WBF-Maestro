@@ -256,7 +256,7 @@
   }
   async function uploadAdminAnnouncementImage(file) {
     if(!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size<1 || file.size>5*1024*1024) throw new Error('اختر صورة JPG أو PNG أو WEBP لا تتجاوز 5 ميجابايت.');
-    const apiUrl=window.WBF_CONFIG?.API_URL || window.WBF_CONFIG?.API || '';
+    const apiUrl=window.WBF_API || '';
     const r=await fetch(apiUrl+'/api/announcements/image',{method:'POST',headers:{Authorization:'Bearer '+getToken(),'Content-Type':file.type},body:file});
     const d=await r.json().catch(()=>({}));
     if(!r.ok) throw new Error(d.error||'تعذر رفع صورة الإعلان');

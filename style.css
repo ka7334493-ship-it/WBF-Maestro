@@ -15,3 +15,5 @@
 .file-actions{display:flex;gap:7px;flex-wrap:wrap}
 .file-actions button{white-space:nowrap}
 @media(max-width:560px){.file-row{align-items:flex-start;flex-wrap:wrap}.file-info{min-width:calc(100% - 65px)}.file-actions{width:100%;padding-right:61px}.file-actions button{flex:1}}
+
+.account-tabs{margin:8px 0 18px}.account-tab.active{background:linear-gradient(110deg,var(--purple),#6940c4)!important;box-shadow:0 7px 22px #8957ed35}.publish-targets{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:10px;padding:10px;border:1px solid #ffffff12;border-radius:12px;background:#ffffff05}.publish-targets label{display:flex;align-items:center;gap:5px;margin:0;font-size:12px}.publish-targets input{width:auto;margin:0;accent-color:var(--purple)}.publish-targets button{padding:7px 10px!important;font-size:11px}

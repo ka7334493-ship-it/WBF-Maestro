@@ -14,7 +14,7 @@
   const className = id => ({'11':'1/1','12':'1/2','13':'1/3'}[String(id)] || String(id ?? 'غير محدد'));
   function notice(el, text, type='') { if (!el) return; el.textContent = text || ''; el.className = 'notice' + (type ? ' ' + type : ''); }
   function showLogin() { $('panel').classList.add('hidden'); $('login').classList.remove('hidden'); }
-  function showPanel() { $('login').classList.add('hidden'); $('panel').classList.remove('hidden'); render(currentView); }
+  function showPanel() { $('login').classList.add('hidden'); $('panel').classList.remove('hidden'); render(currentView); refreshAdminNotifications(); clearInterval(window.adminNotificationTimer); window.adminNotificationTimer=setInterval(refreshAdminNotifications,45000); }
   function setNav(name) { document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === name)); }
   function render(name) {
     currentView = TITLES[name] ? name : 'summary';
@@ -30,7 +30,7 @@
     return disabledView(currentView);
   }
   async function summary() {
-    $('view').innerHTML = '<div class="stats-grid"><div class="stat-card"><small>الطلاب المستخدمون</small><strong id="statStudents">—</strong></div><div class="stat-card"><small>نتائج 90% فأكثر</small><strong id="statAbove90">—</strong></div><div class="stat-card"><small>درجات نهائية</small><strong id="statFullMarks">—</strong></div></div><div class="stats-grid"><div class="stat-card"><small>متوسط درجات الامتحانات</small><strong id="statAverage">—</strong></div><div class="stat-card"><small>المستوى الدراسي العام</small><strong id="statLevel">—</strong></div><div class="stat-card"><small>عدد محاولات الامتحان</small><strong id="statAttempts">—</strong></div></div><section class="card"><div class="section-head"><h2>مؤشرات نشاط المنظومة</h2><span class="section-kicker">WBF ANALYTICS</span></div><div class="class-grid"><div class="class-tile"><span>أكثر شخص نشاطًا</span><b id="statActiveName">—</b><small id="statActiveCount" class="muted">—</small></div><div class="class-tile"><span>المادة الأكثر تفضيلًا</span><b id="statPreferred">—</b><small id="statPreferredCount" class="muted">—</small></div><div class="class-tile"><span>الفصول المرتبطة</span><b>3</b><small>1/1 · 1/2 · 1/3</small></div></div></section><section class="card"><div class="section-head"><h2>مرحبًا بك في WBF Maestro</h2><span class="section-kicker">CONTROL CENTER</span></div><p class="muted">هذه لوحة قيادة إدارية تعرض مؤشرات فعلية من الحسابات والرسائل والإعلانات ونتائج الامتحانات. عند عدم وجود بيانات ستظهر بوضوح بدل عرض أرقام تقديرية.</p></section>';
+    $('view').innerHTML = '<div class="stats-grid"><div class="stat-card"><small>الطلاب المستخدمون</small><strong id="statStudents">—</strong></div><div class="stat-card"><small>نتائج 90% فأكثر</small><strong id="statAbove90">—</strong></div><div class="stat-card"><small>درجات نهائية</small><strong id="statFullMarks">—</strong></div></div><div class="stats-grid"><div class="stat-card"><small>متوسط درجات الامتحانات</small><strong id="statAverage">—</strong></div><div class="stat-card"><small>المستوى الدراسي العام</small><strong id="statLevel">—</strong></div><div class="stat-card"><small>عدد محاولات الامتحان</small><strong id="statAttempts">—</strong></div></div><section class="card"><div class="section-head"><h2>مؤشرات نشاط المنظومة</h2><span class="section-kicker">WBF ANALYTICS</span></div><div class="class-grid"><div class="class-tile"><span>أكثر شخص نشاطًا</span><b id="statActiveName">—</b><small id="statActiveCount" class="muted">—</small></div><div class="class-tile"><span>المادة الأكثر تفضيلًا</span><b id="statPreferred">—</b><small id="statPreferredCount" class="muted">—</small></div><div class="class-tile"><span>الفصول المرتبطة</span><b>3</b><small>1/1 · 1/2 · 1/3</small></div></div></section><section class="card"><div class="section-head"><h2>مرحبًا بك في WBF Maestro</h2><span class="section-kicker">CONTROL CENTER</span></div><p class="muted">هذه لوحة قيادة إدارية تعرض مؤشرات فعلية من الحسابات والرسائل والإعلانات ونتائج الامتحانات. عند عدم وجود بيانات ستظهر بوضوح بدل عرض أرقام تقديرية.</p></section><section class="card"><div class="section-head"><h2>المساحة الإعلانية المصوّرة</h2></div><div id="adminImageAds" class="admin-image-ads">جارٍ تحميل الإعلانات المصوّرة...</div></section>';
     try {
       const [d,u] = await Promise.all([api('/api/admin/stats'),api('/api/users')]);
       cachedUsers = Array.isArray(u.users) ? u.users : [];
@@ -48,6 +48,7 @@
     } catch(err) {
       const view=$('view'); if(view)view.insertAdjacentHTML('beforeend','<p class="notice error">تعذر تحميل الإحصائيات: '+esc(err.message)+'</p>');
     }
+    await loadAdminImageAds();
   }
   async function createUserView() {
     $('view').innerHTML = '<section class="card"><div class="section-head"><h2>إضافة حساب جديد</h2><span class="section-kicker">CREATE ACCOUNT</span></div><div class="row-actions account-tabs"><button type="button" class="account-tab active" data-account-role="student">إضافة طالب</button><button type="button" class="account-tab secondary" data-account-role="teacher">إضافة مدرس</button></div><div id="accountFormArea"></div></section>';
@@ -272,6 +273,39 @@
       catch { img.remove(); }
     }
   }
+  let adminNotifications=[];
+  const adminSeenKey='wbf_admin_seen';
+  async function refreshAdminNotifications() {
+    if(!getToken())return;
+    try {
+      const [ad,m11,m12,m13]=await Promise.all([
+        api('/api/announcements?class_id=all'),
+        api('/api/messages?class_id=11'),
+        api('/api/messages?class_id=12'),
+        api('/api/messages?class_id=13')
+      ]);
+      const textAds=(ad.announcements||[]).filter(x=>!x.image_url).map(x=>({...x,kind:'إعلان نصي',sortAt:x.created_at||''}));
+      const messages=[...(m11.messages||[]),...(m12.messages||[]),...(m13.messages||[])].map(x=>({...x,title:'رسالة من '+(x.sender_name||'مستخدم'),kind:'رسالة • فصل '+className(x.class_id),sortAt:x.created_at||''}));
+      adminNotifications=[...textAds,...messages].sort((a,b)=>String(b.sortAt).localeCompare(String(a.sortAt)));
+      const latest=adminNotifications[0]?.id||adminNotifications[0]?.created_at||'';
+      const seen=localStorage.getItem(adminSeenKey);
+      const dot=$('adminBellDot');if(dot)dot.hidden=!(latest&&latest!==seen);
+      const list=$('adminNotificationList');
+      if(list)list.innerHTML=adminNotifications.length?adminNotifications.map(n=>'<article class="message-card admin-alert"><small>'+esc(n.kind)+'</small><b>'+esc(n.title||'')+'</b><p class="message-body">'+esc(n.body||'')+'</p><small class="message-meta">'+esc(n.sender_name||'')+' · '+esc(n.created_at||'')+'</small></article>').join(''):'<p class="muted">لا توجد إشعارات حاليًا.</p>';
+    } catch(err) { const list=$('adminNotificationList');if(list)list.textContent='تعذر تحميل الإشعارات: '+err.message; }
+  }
+  function toggleAdminNotifications() {
+    const panel=$('adminNotificationPanel');if(!panel)return;panel.hidden=!panel.hidden;
+    if(!panel.hidden){const latest=adminNotifications[0]?.id||adminNotifications[0]?.created_at||'';if(latest)localStorage.setItem(adminSeenKey,latest);const dot=$('adminBellDot');if(dot)dot.hidden=true;}
+  }
+  async function loadAdminImageAds() {
+    const area=$('adminImageAds');if(!area)return;
+    try {
+      const d=await api('/api/announcements?class_id=all'),rows=(d.announcements||[]).filter(x=>x.image_url).slice(0,8);
+      area.innerHTML=rows.length?rows.map(x=>'<article class="admin-image-ad"><img data-announcement-image="'+esc(x.id)+'" alt="صورة إعلان" loading="lazy"><div><b>'+esc(x.title||'إعلان مصوّر')+'</b><small>'+esc(x.sender_name||'مستخدم')+' · '+esc(x.created_at||'')+'</small></div></article>').join(''):'<p class="muted">لا توجد إعلانات مصوّرة حاليًا.</p>';
+      await loadAdminAnnouncementImages(area);
+    } catch(err) { area.textContent=err.message; }
+  }
   async function announcementsView() {
     $('view').innerHTML = `<section class="card">
       <div class="section-head"><h2>نشر إعلان جديد</h2><span class="section-kicker">NEW ANNOUNCEMENT</span></div>
@@ -325,12 +359,13 @@
   function playAdminSound(){try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const ctx=window.__wbfAudioCtx||(window.__wbfAudioCtx=new C());if(ctx.state==='suspended')ctx.resume();const osc=ctx.createOscillator(),gain=ctx.createGain(),now=ctx.currentTime;osc.type='sine';osc.frequency.setValueAtTime(470,now);osc.frequency.exponentialRampToValueAtTime(350,now+.08);gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(.035,now+.012);gain.gain.exponentialRampToValueAtTime(.0001,now+.1);osc.connect(gain);gain.connect(ctx.destination);osc.start(now);osc.stop(now+.11);}catch(e){}}
   document.addEventListener('click',e=>{if(e.target.closest('button,.nav-item,.logout-btn'))playAdminSound();});
   $('loginForm').addEventListener('submit',async e=>{e.preventDefault();const button=$('loginBtn');button.disabled=true;notice($('loginMsg'),'جارٍ التحقق من كلمة المرور...');try{const d=await api('/api/login',{method:'POST',body:JSON.stringify({role:'admin',password:$('adminPass').value})});if(!d.token||d.role!=='admin')throw new Error('استجابة تسجيل الدخول غير مكتملة');setSession(d);currentView='summary';showPanel();}catch(err){notice($('loginMsg'),err.message,'error');}finally{button.disabled=false;}});
-  $('logout').addEventListener('click',()=>{clearSession();showLogin();$('adminPass').value='';});
+  $('logout').addEventListener('click',()=>{clearInterval(window.adminNotificationTimer);clearSession();showLogin();$('adminPass').value='';});
   const adminSidebar=document.querySelector('.sidebar');
   const adminShade=$('adminSideShade');
   const closeAdminMenu=()=>{adminSidebar?.classList.remove('mobile-open');adminShade?.classList.remove('show');};
   $('adminMenuToggle')?.addEventListener('click',()=>{adminSidebar?.classList.toggle('mobile-open');adminShade?.classList.toggle('show');});
   adminShade?.addEventListener('click',closeAdminMenu);
+  $('adminBell')?.addEventListener('click',toggleAdminNotifications); $('adminBellClose')?.addEventListener('click',toggleAdminNotifications);
   $('mainNav').addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(b){render(b.dataset.view);closeAdminMenu();}});
 
   if(localStorage.getItem('wbf_role')==='admin'&&getToken())showPanel();else showLogin();

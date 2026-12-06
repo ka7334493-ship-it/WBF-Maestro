@@ -56,12 +56,12 @@
     return (n / (1024 * 1024)).toFixed(1) + ' ميجابايت';
   }
   async function uploadView() {
-    $('view').innerHTML = \`<section class="card">
+    $('view').innerHTML = `<section class="card">
       <div class="section-head"><h2>رفع ملف PDF جديد</h2><span class="section-kicker">UPLOAD TO WBF</span></div>
       <p class="muted">ارفع ملفًا إلى الفصل المحدد. الحد الأقصى 200 ميجابايت.</p>
       <form id="fileUploadForm">
         <div class="form-grid">
-          <div><label for="fClass">الفصل المستهدف</label><select id="fClass">\${CLASS_OPTIONS}</select></div>
+          <div><label for="fClass">الفصل المستهدف</label><select id="fClass">${CLASS_OPTIONS}</select></div>
           <div><label for="fSubject">المادة الدراسية</label><input id="fSubject" maxlength="100" placeholder="مثال: اللغة العربية" required></div>
           <div><label for="fCategory">تصنيف الملف</label><select id="fCategory"><option>كتاب الوزارة</option><option>شرح ومذكرة</option><option>واجبات وتدريبات</option><option>مراجعة</option><option>امتحانات</option><option>أخرى</option></select></div>
           <div><label for="fTitle">اسم الملف الظاهر</label><input id="fTitle" maxlength="180" placeholder="مثال: الوحدة الأولى" required></div>
@@ -72,7 +72,7 @@
           </div>
         </div>
       </form>
-    </section>\`;
+    </section>`;
     const fileInput = $('fFile');
     fileInput.addEventListener('change', () => {
       const f = fileInput.files && fileInput.files[0];
@@ -158,12 +158,12 @@
     }
   }
   async function libraryView() {
-    $('view').innerHTML = \`<section class="card">
+    $('view').innerHTML = `<section class="card">
       <div class="section-head"><h2>مكتبة ملفات WBF</h2><span class="section-kicker">FILE LIBRARY</span></div>
-      <div class="toolbar"><div><label for="libraryClass">اختر الفصل</label><select id="libraryClass">\${CLASS_OPTIONS}</select></div><button id="refreshLibrary" type="button">تحديث المكتبة</button></div>
+      <div class="toolbar"><div><label for="libraryClass">اختر الفصل</label><select id="libraryClass">${CLASS_OPTIONS}</select></div><button id="refreshLibrary" type="button">تحديث المكتبة</button></div>
       <div class="library-search"><label for="librarySearch">بحث بالاسم أو المادة أو التصنيف</label><input id="librarySearch" type="search" placeholder="اكتب كلمة للبحث..."></div>
     </section>
-    <section class="card"><div id="libraryList" class="empty-state">جارٍ تحميل الملفات...</div></section>\`;
+    <section class="card"><div id="libraryList" class="empty-state">جارٍ تحميل الملفات...</div></section>`;
     $('libraryClass').addEventListener('change', loadLibrary);
     $('refreshLibrary').addEventListener('click', loadLibrary);
     $('librarySearch').addEventListener('input', filterLibrary);
@@ -195,11 +195,11 @@
       return;
     }
     list.className = 'file-list';
-    list.innerHTML = rows.map(f => \`<article class="file-row">
+    list.innerHTML = rows.map(f => `<article class="file-row">
       <div class="file-icon" aria-hidden="true">PDF</div>
-      <div class="file-info"><b>\${esc(f.title)}</b><small>\${esc(f.subject)} · \${esc(f.category)} · \${formatBytes(f.size)} · \${esc(className(f.class_id))}</small><small>\${esc(f.created_at || '')}</small></div>
-      <div class="file-actions"><button type="button" data-download-file="\${esc(f.id)}">تحميل</button><button type="button" class="danger" data-delete-file="\${esc(f.id)}">حذف</button></div>
-    </article>\`).join('');
+      <div class="file-info"><b>${esc(f.title)}</b><small>${esc(f.subject)} · ${esc(f.category)} · ${formatBytes(f.size)} · ${esc(className(f.class_id))}</small><small>${esc(f.created_at || '')}</small></div>
+      <div class="file-actions"><button type="button" data-download-file="${esc(f.id)}">تحميل</button><button type="button" class="danger" data-delete-file="${esc(f.id)}">حذف</button></div>
+    </article>`).join('');
     list.querySelectorAll('[data-download-file]').forEach(b => b.addEventListener('click', () => downloadFile(b.dataset.downloadFile)));
     list.querySelectorAll('[data-delete-file]').forEach(b => b.addEventListener('click', () => deleteFile(b.dataset.deleteFile)));
   }

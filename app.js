@@ -239,14 +239,32 @@
       alert(err.message || 'تعذر حذف الملف.');
     }
   }
+  async function uploadAdminAnnouncementImage(file) {
+    if(!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size<1 || file.size>5*1024*1024) throw new Error('اختر صورة JPG أو PNG أو WEBP لا تتجاوز 5 ميجابايت.');
+    const apiUrl=window.WBF_CONFIG?.API_URL || window.WBF_CONFIG?.API || '';
+    const r=await fetch(apiUrl+'/api/announcements/image',{method:'POST',headers:{Authorization:'Bearer '+getToken(),'Content-Type':file.type},body:file});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok) throw new Error(d.error||'تعذر رفع صورة الإعلان');
+    return d.image_id;
+  }
+  async function loadAdminAnnouncementImages(root) {
+    if(!root)return;
+    const apiUrl=window.WBF_CONFIG?.API_URL || window.WBF_CONFIG?.API || '';
+    for(const img of root.querySelectorAll('[data-announcement-image]')) {
+      if(img.dataset.loaded)continue;img.dataset.loaded='1';
+      try { const r=await fetch(apiUrl+'/api/announcements/'+encodeURIComponent(img.dataset.announcementImage)+'/image',{headers:{Authorization:'Bearer '+getToken()}});if(!r.ok)throw new Error();img.src=URL.createObjectURL(await r.blob()); }
+      catch { img.remove(); }
+    }
+  }
   async function announcementsView() {
     $('view').innerHTML = `<section class="card">
       <div class="section-head"><h2>نشر إعلان جديد</h2><span class="section-kicker">NEW ANNOUNCEMENT</span></div>
       <form id="announcementForm">
         <div class="form-grid">
-          <div><label for="aClass">الفصل المستهدف</label><select id="aClass"><option value="all">كل الفصول</option>${CLASS_OPTIONS}</select></div>
-          <div><label for="aTitle">عنوان الإعلان</label><input id="aTitle" maxlength="160" required></div>
-          <div class="full"><label for="aBody">نص الإعلان</label><textarea id="aBody" rows="4" maxlength="5000" required></textarea></div>
+          <div><label for="aClass">النطاق</label><select id="aClass"><option value="all">كل مستخدمي المنظومة</option>${CLASS_OPTIONS}</select></div>
+          <div><label for="aTitle">عنوان الإعلان</label><input id="aTitle" maxlength="160"></div>
+          <div class="full"><label for="aBody">نص الإعلان</label><textarea id="aBody" rows="4" maxlength="5000"></textarea></div>
+          <div class="full"><label for="aImage">صورة البوستر (اختياري · حتى 5 ميجابايت)</label><input id="aImage" type="file" accept="image/jpeg,image/png,image/webp"></div>
           <div class="full"><button id="publishAnnouncement" type="submit">نشر الإعلان</button><div id="aMsg" class="notice" role="status"></div></div>
         </div>
       </form>
@@ -257,54 +275,35 @@
     </section>`;
     $('announcementForm').addEventListener('submit', async e => {
       e.preventDefault();
-      const button = $('publishAnnouncement');
-      button.disabled = true;
-      notice($('aMsg'), 'جارٍ نشر الإعلان...');
+      const button=$('publishAnnouncement');button.disabled=true;notice($('aMsg'),'جارٍ نشر الإعلان...');
       try {
-        await api('/api/announcements', { method: 'POST', body: JSON.stringify({
-          class_id: $('aClass').value,
-          title: $('aTitle').value.trim(),
-          body: $('aBody').value.trim()
-        }) });
-        $('announcementForm').reset();
-        notice($('aMsg'), 'تم نشر الإعلان بنجاح.', 'ok');
-        $('aFilter').value = $('aClass').value;
-        await loadAnnouncements();
-      } catch (err) {
-        notice($('aMsg'), err.message, 'error');
-      } finally {
-        button.disabled = false;
-      }
+        const title=$('aTitle').value.trim(),body=$('aBody').value.trim(),file=$('aImage').files?.[0];
+        if(!title&&!body&&!file)throw new Error('اكتب نص الإعلان أو أرفق صورة.');
+        const image_id=file?await uploadAdminAnnouncementImage(file):null;
+        await api('/api/announcements',{method:'POST',body:JSON.stringify({class_id:$('aClass').value,title,body,image_id})});
+        $('announcementForm').reset();notice($('aMsg'),'تم نشر الإعلان باسم قائد المنظومة.','ok');$('aFilter').value=$('aClass').value;await loadAnnouncements();
+      } catch(err) { notice($('aMsg'),err.message,'error'); }
+      finally { button.disabled=false; }
     });
-    $('refreshAnnouncements').addEventListener('click', loadAnnouncements);
-    $('aFilter').addEventListener('change', loadAnnouncements);
+    $('refreshAnnouncements').addEventListener('click',loadAnnouncements);
+    $('aFilter').addEventListener('change',loadAnnouncements);
     await loadAnnouncements();
   }
   async function loadAnnouncements() {
-    const list = $('announcementList');
-    if (!list) return;
-    list.className = 'empty-state';
-    list.textContent = 'جارٍ تحميل الإعلانات...';
+    const list=$('announcementList');if(!list)return;list.className='empty-state';list.textContent='جارٍ تحميل الإعلانات...';
     try {
-      const cls = $('aFilter').value;
-      const d = await api('/api/announcements?class_id=' + encodeURIComponent(cls));
-      const rows = Array.isArray(d.announcements) ? d.announcements : [];
-      if (!rows.length) {
-        list.textContent = 'لا توجد إعلانات منشورة لهذا الاختيار.';
-        return;
-      }
-      list.className = '';
-      list.innerHTML = rows.map(item => '<article class="message-card"><div class="section-head"><b>'+esc(item.title)+'</b><span class="badge">'+(item.class_id === 'all' ? 'كل الفصول' : 'فصل ' + esc(className(item.class_id)))+'</span></div><p class="message-body">'+esc(item.body).replace(/\n/g,'<br>')+'</p><div class="message-meta">'+esc(item.created_at || '')+'</div><div class="row-actions"><button type="button" class="danger" data-delete-announcement="'+esc(item.id)+'">حذف الإعلان</button></div></article>').join('');
+      const cls=$('aFilter').value,d=await api('/api/announcements?class_id='+encodeURIComponent(cls)),rows=Array.isArray(d.announcements)?d.announcements:[];
+      if(!rows.length){list.textContent='لا توجد إعلانات منشورة لهذا الاختيار.';return;}
+      list.className='';
+      list.innerHTML=rows.map(item=>'<article class="message-card">'+(item.image_url?'<img class="admin-announcement-poster" data-announcement-image="'+esc(item.id)+'" alt="صورة الإعلان" loading="lazy">':'')+'<div class="section-head"><b>'+esc(item.title||'إعلان')+'</b><span class="badge">'+(item.class_id==='all'?'كل مستخدمي WBF':'فصل '+esc(className(item.class_id)))+'</span></div><p class="message-body">'+esc(item.body||'').replace(/\\n/g,'<br>')+'</p><div class="message-meta">'+esc(item.sender_name||'قائد المنظومة')+' · '+esc(item.created_at||'')+'</div>'+(item.sender_id==='admin'?'<div class="row-actions"><button type="button" class="danger" data-delete-announcement="'+esc(item.id)+'">حذف إعلاني</button></div>':'')+'</article>').join('');
+      await loadAdminAnnouncementImages(list);
       list.querySelectorAll('[data-delete-announcement]').forEach(btn=>btn.addEventListener('click',()=>deleteAnnouncement(btn.dataset.deleteAnnouncement)));
-    } catch (err) {
-      list.textContent = err.message;
-      list.className = 'empty-state error-text';
-    }
+    } catch(err) { list.textContent=err.message;list.className='empty-state error-text'; }
   }
   async function deleteAnnouncement(id) {
-    if(!confirm('هل تريد حذف هذا الإعلان نهائيًا؟')) return;
-    try { await api('/api/announcements/'+encodeURIComponent(id),{method:'DELETE'}); await loadAnnouncements(); notice($('aMsg'),'تم حذف الإعلان.','ok'); }
-    catch(err) { alert(err.message || 'تعذر حذف الإعلان.'); }
+    if(!confirm('هل تريد حذف إعلانك؟'))return;
+    try { await api('/api/announcements/'+encodeURIComponent(id),{method:'DELETE'});await loadAnnouncements();notice($('aMsg'),'تم حذف الإعلان.','ok'); }
+    catch(err) { alert(err.message||'تعذر حذف الإعلان.'); }
   }
   function disabledView(name) { const labels={upload:'رفع الملفات',library:'مكتبة الملفات',announcements:'الإعلانات'}; $('view').innerHTML=`<section class="card"><div class="section-head"><h2>${labels[name]}</h2><span class="badge red">متوقف مؤقتًا</span></div><div class="disabled-panel"><strong>هذا القسم غير متاح حاليًا</strong><p class="muted">تم إبقاء القسم معطّلًا حسب خطة تشغيل WBF الحالية. لم نحذف بياناته أو مساراته من الخادم.</p></div></section>`; }
   function playAdminSound(){try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const ctx=window.__wbfAudioCtx||(window.__wbfAudioCtx=new C());if(ctx.state==='suspended')ctx.resume();const osc=ctx.createOscillator(),gain=ctx.createGain(),now=ctx.currentTime;osc.type='sine';osc.frequency.setValueAtTime(470,now);osc.frequency.exponentialRampToValueAtTime(350,now+.08);gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(.035,now+.012);gain.gain.exponentialRampToValueAtTime(.0001,now+.1);osc.connect(gain);gain.connect(ctx.destination);osc.start(now);osc.stop(now+.11);}catch(e){}}

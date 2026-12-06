@@ -23,6 +23,8 @@
     if (currentView === 'users') return usersView();
     if (currentView === 'messages') return messagesView();
     if (currentView === 'results') return resultsView();
+    if (currentView === 'upload') return uploadView();
+    if (currentView === 'library') return libraryView();
     if (currentView === 'announcements') return announcementsView();
     return disabledView(currentView);
   }
@@ -47,6 +49,195 @@
   async function messagesView() { $('view').innerHTML=`<section class="card"><div class="section-head"><h2>رسائل الطلاب والمدرسين</h2><span class="section-kicker">CLASS MESSAGES</span></div><div class="toolbar"><div><label for="mClass">اختر الفصل</label><select id="mClass">${CLASS_OPTIONS}</select></div><button id="showMessages" type="button">عرض الرسائل</button></div></section><section class="card"><div id="mList" class="empty-state">جارٍ تحميل الرسائل...</div></section>`; $('showMessages').addEventListener('click',loadMessages); await loadMessages(); }
   async function loadMessages() { const list=$('mList');if(!list)return;list.className='empty-state';list.textContent='جارٍ تحميل الرسائل...';try{const cls=$('mClass').value;const [md,ud]=await Promise.all([api('/api/messages?class_id='+encodeURIComponent(cls)),api('/api/users')]);const messages=Array.isArray(md.messages)?md.messages:[];cachedUsers=Array.isArray(ud.users)?ud.users:[];if(!messages.length){list.textContent='لا توجد رسائل في هذا الفصل.';return;}const byId=new Map(cachedUsers.map(u=>[String(u.id),u]));list.className='';list.innerHTML=messages.map(m=>{const admin=m.sender_id==='admin';const user=byId.get(String(m.sender_id));const sender=admin?'إدارة WBF':(user?.display_name||user?.username||'مستخدم');const recipient=byId.get(String(m.recipient_id));const directed=m.recipient_id?`<span class="badge">إلى: ${esc(recipient?.display_name||'حساب')}</span>`:'';return `<article class="message-card"><div class="section-head"><b>${esc(sender)}</b><span class="message-meta">فصل ${esc(className(m.class_id))} ${directed}</span></div><p class="message-body">${esc(m.body)}</p><div class="message-meta">${esc(m.created_at||'')}</div>${admin?'<div class="inline-note">رد صادر من الإدارة</div>':`<div class="reply-box"><label for="reply-${esc(m.id)}">الرد على ${esc(sender)}</label><textarea id="reply-${esc(m.id)}" rows="2" placeholder="اكتب ردك هنا"></textarea><button type="button" data-reply="${esc(m.id)}" data-recipient="${esc(m.sender_id)}" data-class="${esc(m.class_id)}">إرسال الرد</button></div>`}</article>`;}).join('');list.querySelectorAll('[data-reply]').forEach(b=>b.addEventListener('click',()=>replyMessage(b)));}catch(e){list.textContent=e.message;}}
   async function replyMessage(button) { const body=$('reply-'+button.dataset.reply)?.value.trim();if(!body){alert('اكتب الرد أولًا.');return;}button.disabled=true;try{await api('/api/messages',{method:'POST',body:JSON.stringify({class_id:button.dataset.class,recipient_id:button.dataset.recipient,body})});alert('تم إرسال الرد بنجاح.');await loadMessages();}catch(e){alert(e.message);}finally{button.disabled=false;} }
+  function formatBytes(bytes) {
+    const n = Number(bytes) || 0;
+    if (n < 1024) return n + ' بايت';
+    if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' كيلوبايت';
+    return (n / (1024 * 1024)).toFixed(1) + ' ميجابايت';
+  }
+  async function uploadView() {
+    $('view').innerHTML = \`<section class="card">
+      <div class="section-head"><h2>رفع ملف PDF جديد</h2><span class="section-kicker">UPLOAD TO WBF</span></div>
+      <p class="muted">ارفع ملفًا إلى الفصل المحدد. الحد الأقصى 200 ميجابايت.</p>
+      <form id="fileUploadForm">
+        <div class="form-grid">
+          <div><label for="fClass">الفصل المستهدف</label><select id="fClass">\${CLASS_OPTIONS}</select></div>
+          <div><label for="fSubject">المادة الدراسية</label><input id="fSubject" maxlength="100" placeholder="مثال: اللغة العربية" required></div>
+          <div><label for="fCategory">تصنيف الملف</label><select id="fCategory"><option>كتاب الوزارة</option><option>شرح ومذكرة</option><option>واجبات وتدريبات</option><option>مراجعة</option><option>امتحانات</option><option>أخرى</option></select></div>
+          <div><label for="fTitle">اسم الملف الظاهر</label><input id="fTitle" maxlength="180" placeholder="مثال: الوحدة الأولى" required></div>
+          <div class="full"><label for="fFile">اختر ملف PDF</label><input id="fFile" type="file" accept="application/pdf,.pdf" required><small id="fFileInfo" class="muted">لم يتم اختيار ملف.</small></div>
+          <div class="full"><button id="startUpload" type="submit">بدء رفع الملف</button>
+            <div id="uploadProgressWrap" class="upload-progress hidden"><div class="progress-top"><span id="uploadProgressText">جاهز</span><b id="uploadPercent">0%</b></div><progress id="uploadProgress" max="100" value="0"></progress></div>
+            <div id="uploadMsg" class="notice" role="status" aria-live="polite"></div>
+          </div>
+        </div>
+      </form>
+    </section>\`;
+    const fileInput = $('fFile');
+    fileInput.addEventListener('change', () => {
+      const f = fileInput.files && fileInput.files[0];
+      $('fFileInfo').textContent = f ? f.name + ' · ' + formatBytes(f.size) : 'لم يتم اختيار ملف.';
+      if (f && f.size > 209715200) notice($('uploadMsg'), 'حجم الملف أكبر من 200 ميجابايت.', 'error');
+      else notice($('uploadMsg'), '');
+    });
+    $('fileUploadForm').addEventListener('submit', uploadFile);
+  }
+  async function uploadFile(e) {
+    e.preventDefault();
+    const file = $('fFile').files && $('fFile').files[0];
+    if (!file) return notice($('uploadMsg'), 'اختر ملف PDF أولًا.', 'error');
+    if (!file.name.toLowerCase().endsWith('.pdf') || file.size < 1 || file.size > 209715200) {
+      return notice($('uploadMsg'), 'اختر ملف PDF صالحًا لا يتجاوز 200 ميجابايت.', 'error');
+    }
+    const firstBytes = new Uint8Array(await file.slice(0, 5).arrayBuffer());
+    if (new TextDecoder().decode(firstBytes) !== '%PDF-') {
+      return notice($('uploadMsg'), 'الملف المحدد ليس ملف PDF صالحًا.', 'error');
+    }
+    const button = $('startUpload');
+    const progressWrap = $('uploadProgressWrap');
+    const progress = $('uploadProgress');
+    const percent = $('uploadPercent');
+    const progressText = $('uploadProgressText');
+    button.disabled = true;
+    progressWrap.classList.remove('hidden');
+    progress.value = 0;
+    percent.textContent = '0%';
+    progressText.textContent = 'بدء تجهيز الملف...';
+    notice($('uploadMsg'), 'جارٍ بدء عملية الرفع...');
+    try {
+      const init = await api('/api/files/init', { method: 'POST', body: JSON.stringify({
+        class_id: $('fClass').value,
+        subject: $('fSubject').value.trim(),
+        category: $('fCategory').value,
+        title: $('fTitle').value.trim(),
+        size: file.size,
+        mime: 'application/pdf'
+      }) });
+      if (!init.upload_id || !Number.isSafeInteger(Number(init.part_size)) || Number(init.part_size) < 1) {
+        throw new Error('استجابة بدء الرفع من الخادم غير مكتملة.');
+      }
+      const partSize = Number(init.part_size);
+      const totalParts = Math.ceil(file.size / partSize);
+      const parts = [];
+      for (let partNumber = 1; partNumber <= totalParts; partNumber++) {
+        const start = (partNumber - 1) * partSize;
+        const end = Math.min(start + partSize, file.size);
+        const buffer = await file.slice(start, end).arrayBuffer();
+        progressText.textContent = 'رفع الجزء ' + partNumber + ' من ' + totalParts;
+        const result = await api('/api/files/part', {
+          method: 'PUT',
+          headers: {
+            'X-Upload-Id': init.upload_id,
+            'X-Part-Number': String(partNumber),
+            'Content-Type': 'application/octet-stream'
+          },
+          body: buffer
+        });
+        if (!result.etag) throw new Error('لم يستلم النظام تأكيد الجزء رقم ' + partNumber + '.');
+        parts.push({ part_number: partNumber, etag: result.etag });
+        const done = Math.round((partNumber / totalParts) * 100);
+        progress.value = done;
+        percent.textContent = done + '%';
+      }
+      progressText.textContent = 'جارٍ اعتماد الملف في المكتبة...';
+      await api('/api/files/complete', {
+        method: 'POST',
+        body: JSON.stringify({ upload_id: init.upload_id, parts })
+      });
+      progress.value = 100;
+      percent.textContent = '100%';
+      progressText.textContent = 'اكتمل الرفع';
+      notice($('uploadMsg'), 'تم رفع الملف وإضافته إلى مكتبة WBF بنجاح.', 'ok');
+      $('fileUploadForm').reset();
+      $('fFileInfo').textContent = 'لم يتم اختيار ملف.';
+    } catch (err) {
+      progressText.textContent = 'لم يكتمل الرفع';
+      notice($('uploadMsg'), err.message || 'حدث خطأ أثناء رفع الملف.', 'error');
+    } finally {
+      button.disabled = false;
+    }
+  }
+  async function libraryView() {
+    $('view').innerHTML = \`<section class="card">
+      <div class="section-head"><h2>مكتبة ملفات WBF</h2><span class="section-kicker">FILE LIBRARY</span></div>
+      <div class="toolbar"><div><label for="libraryClass">اختر الفصل</label><select id="libraryClass">\${CLASS_OPTIONS}</select></div><button id="refreshLibrary" type="button">تحديث المكتبة</button></div>
+      <div class="library-search"><label for="librarySearch">بحث بالاسم أو المادة أو التصنيف</label><input id="librarySearch" type="search" placeholder="اكتب كلمة للبحث..."></div>
+    </section>
+    <section class="card"><div id="libraryList" class="empty-state">جارٍ تحميل الملفات...</div></section>\`;
+    $('libraryClass').addEventListener('change', loadLibrary);
+    $('refreshLibrary').addEventListener('click', loadLibrary);
+    $('librarySearch').addEventListener('input', filterLibrary);
+    await loadLibrary();
+  }
+  let libraryFiles = [];
+  async function loadLibrary() {
+    const list = $('libraryList');
+    if (!list) return;
+    list.className = 'empty-state';
+    list.textContent = 'جارٍ تحميل الملفات...';
+    try {
+      const d = await api('/api/files?class_id=' + encodeURIComponent($('libraryClass').value));
+      libraryFiles = Array.isArray(d.files) ? d.files : [];
+      filterLibrary();
+    } catch (err) {
+      list.textContent = err.message;
+      list.className = 'empty-state error-text';
+    }
+  }
+  function filterLibrary() {
+    const list = $('libraryList');
+    if (!list) return;
+    const q = ($('librarySearch')?.value || '').trim().toLowerCase();
+    const rows = libraryFiles.filter(f => [f.title, f.subject, f.category].some(v => String(v || '').toLowerCase().includes(q)));
+    if (!rows.length) {
+      list.className = 'empty-state';
+      list.textContent = libraryFiles.length ? 'لا توجد نتائج مطابقة للبحث.' : 'لا توجد ملفات مرفوعة لهذا الفصل حتى الآن.';
+      return;
+    }
+    list.className = 'file-list';
+    list.innerHTML = rows.map(f => \`<article class="file-row">
+      <div class="file-icon" aria-hidden="true">PDF</div>
+      <div class="file-info"><b>\${esc(f.title)}</b><small>\${esc(f.subject)} · \${esc(f.category)} · \${formatBytes(f.size)} · \${esc(className(f.class_id))}</small><small>\${esc(f.created_at || '')}</small></div>
+      <div class="file-actions"><button type="button" data-download-file="\${esc(f.id)}">تحميل</button><button type="button" class="danger" data-delete-file="\${esc(f.id)}">حذف</button></div>
+    </article>\`).join('');
+    list.querySelectorAll('[data-download-file]').forEach(b => b.addEventListener('click', () => downloadFile(b.dataset.downloadFile)));
+    list.querySelectorAll('[data-delete-file]').forEach(b => b.addEventListener('click', () => deleteFile(b.dataset.deleteFile)));
+  }
+  async function downloadFile(id) {
+    try {
+      const base = String(window.WBF_API || '').replace(/\/$/, '');
+      const response = await fetch(base + '/api/files/' + encodeURIComponent(id) + '/download', {
+        headers: { Authorization: 'Bearer ' + getToken() }
+      });
+      if (!response.ok) {
+        let data = {};
+        try { data = await response.json(); } catch (_) {}
+        throw new Error(data.error || 'تعذر تحميل الملف (' + response.status + ')');
+      }
+      const blob = await response.blob();
+      const file = libraryFiles.find(x => String(x.id) === String(id));
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = (file?.title || 'WBF-file') + '.pdf';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+    } catch (err) {
+      alert(err.message || 'تعذر تحميل الملف.');
+    }
+  }
+  async function deleteFile(id) {
+    const file = libraryFiles.find(x => String(x.id) === String(id));
+    if (!confirm('هل تريد حذف الملف "' + (file?.title || '') + '" نهائيًا؟')) return;
+    try {
+      await api('/api/files/' + encodeURIComponent(id), { method: 'DELETE' });
+      await loadLibrary();
+    } catch (err) {
+      alert(err.message || 'تعذر حذف الملف.');
+    }
+  }
   async function announcementsView() {
     $('view').innerHTML = `<section class="card">
       <div class="section-head"><h2>نشر إعلان جديد</h2><span class="section-kicker">NEW ANNOUNCEMENT</span></div>

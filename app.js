@@ -155,7 +155,7 @@
       if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size<1 || file.size>5*1024*1024) return notice($('uploadMsg'),'اختر صورة JPG أو PNG أو WEBP لا تتجاوز 5 ميجابايت.','error');
       const form=new FormData();form.append('subject',$('fSubject').value);form.append('title',$('fTitle').value.trim());form.append('description',$('fVideoDescription').value.trim());form.append('video_url',$('fVideoUrl').value.trim());form.append('thumbnail',file);
       const button=$('startUpload');button.disabled=true;notice($('uploadMsg'),'جارٍ رفع الصورة وإضافة الفيديو...');
-      try{await api('/api/videos',{method:'POST',body:form});notice($('uploadMsg'),'تمت إضافة الفيديو بنجاح، وسيظهر للطلاب في قسم الفيديوهات.','ok');$('fileUploadForm').reset();updateUploadKind();}
+      try{await api('/api/videos',{method:'POST',body:form});notice($('uploadMsg'),'تمت إضافة الفيديو بنجاح، وسيظهر للطلاب في قسم الفيديوهات.','ok');$('fileUploadForm').reset();$('fCategory').dispatchEvent(new Event('change'));}
       catch(err){notice($('uploadMsg'),err.message||'تعذرت إضافة الفيديو.','error');}
       finally{button.disabled=false;}
       return;

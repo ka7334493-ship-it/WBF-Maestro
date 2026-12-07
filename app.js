@@ -5,8 +5,8 @@
   const setSession = data => window.WBF.setSession(data);
   const clearSession = () => window.WBF.clearSession();
   const getToken = () => window.WBF.getToken();
-  const TITLES = { summary:'الرئيسية', createUser:'إضافة حسابات', accounts:'الحسابات المسجلة', messages:'رسائل الفصول', results:'نتائج الطلاب', upload:'رفع الملفات', library:'مكتبة الملفات', announcements:'الإعلانات' };
-  const SUBTITLES = { summary:'نظرة عامة على منظومة WBF', createUser:'إنشاء حسابات الطلاب والمدرسين', accounts:'عرض الحسابات المسجلة وإدارتها', messages:'متابعة رسائل الفصول والرد عليها', results:'متابعة درجات ونتائج الطلاب', upload:'رفع الملفات', library:'مكتبة الملفات', announcements:'إعلانات المنظومة' };
+  const TITLES = { summary:'الرئيسية', createUser:'إضافة حسابات', accounts:'الحسابات المسجلة', messages:'رسائل الفصول', results:'نتائج الطلاب', exams:'إدارة الامتحانات', upload:'رفع الملفات', library:'مكتبة الملفات', announcements:'الإعلانات' };
+  const SUBTITLES = { summary:'نظرة عامة على منظومة WBF', createUser:'إنشاء حسابات الطلاب والمدرسين', accounts:'عرض الحسابات المسجلة وإدارتها', messages:'متابعة رسائل الفصول والرد عليها', results:'متابعة درجات ونتائج الطلاب', exams:'إدارة الامتحانات وحذفها من جميع الحسابات', upload:'رفع الملفات', library:'مكتبة الملفات', announcements:'إعلانات المنظومة' };
   const CLASS_OPTIONS = '<option value="11">1/1</option><option value="12">1/2</option><option value="13">1/3</option>';
   let currentView = 'summary';
   let cachedUsers = [];
@@ -24,6 +24,7 @@
     if (currentView === 'accounts') return accountsView();
     if (currentView === 'messages') return messagesView();
     if (currentView === 'results') return resultsView();
+    if (currentView === 'exams') return examsView();
     if (currentView === 'upload') return uploadView();
     if (currentView === 'library') return libraryView();
     if (currentView === 'announcements') return announcementsView();
@@ -73,6 +74,23 @@
   }
   async function deleteUser(id) { if(!confirm('هل تريد حذف هذا الحساب نهائيًا؟'))return; try{await api('/api/users/'+encodeURIComponent(id),{method:'DELETE'});await loadUsers();}catch(e){alert(e.message);} }
   async function resultsView() { $('view').innerHTML=`<section class="card"><div class="section-head"><h2>متابعة نتائج الطلاب</h2><span class="section-kicker">EXAM RESULTS</span></div><div class="toolbar"><div><label for="rClass">اختر الفصل</label><select id="rClass">${CLASS_OPTIONS}</select></div><button id="showResults" type="button">عرض النتائج</button></div></section><section class="card"><div id="rList" class="empty-state">جارٍ تحميل النتائج...</div></section>`; $('showResults').addEventListener('click',loadResults); await loadResults(); }
+  async function examsView() {
+    $('view').innerHTML=`<section class="card"><div class="section-head"><h2>إدارة امتحانات المنظومة</h2><span class="section-kicker">GLOBAL EXAM CONTROL</span></div><p class="muted">هذا الإجراء يحذف جميع الامتحانات من الفصول الثلاثة، ويزيل معها محاولات الطلاب ونتائجها من حسابات الطلبة والمدرسين والإدارة.</p><div class="toolbar"><button id="clearAllExams" type="button" class="danger">حذف كل الامتحانات من الجميع</button></div><p id="clearExamsMsg" class="notice" role="status" aria-live="polite"></p></section>`;
+    $('clearAllExams').addEventListener('click',clearAllExams);
+  }
+  async function clearAllExams() {
+    if(!confirm('تأكيد حذف جميع الامتحانات من الفصول الثلاثة؟ سيتم حذف النتائج ومحاولات الطلاب المرتبطة بها نهائيًا، ولا يمكن التراجع.')) return;
+    const button=$('clearAllExams'),status=$('clearExamsMsg');
+    if(button) button.disabled=true;
+    try {
+      const data=await api('/api/exams/clear',{method:'DELETE'});
+      notice(status,'تم حذف '+(data.deleted_exams??0)+' امتحان و'+(data.deleted_results??0)+' نتيجة ومحاولة مرتبطة به.','ok');
+    } catch(error) {
+      notice(status,error.message||'تعذر حذف الامتحانات.','error');
+    } finally {
+      if(button) button.disabled=false;
+    }
+  }
   async function loadResults() { const list=$('rList');if(!list)return;list.className='empty-state';list.textContent='جارٍ تحميل النتائج...';try{const d=await api('/api/results?class_id='+encodeURIComponent($('rClass').value));const rows=Array.isArray(d.results)?d.results:[];if(!rows.length){list.textContent='لا توجد نتائج لهذا الفصل حتى الآن.';return;}list.className='';list.innerHTML=rows.map(r=>`<div class="list-row"><div><b>${esc(r.display_name||'طالب')}</b><small>${esc(r.exam_title||'امتحان')} · ${esc(r.created_at||'')}</small></div><strong>${esc(r.score)} / ${esc(r.total)}</strong></div>`).join('');}catch(e){list.textContent=e.message;}}
   async function messagesView() { $('view').innerHTML=`<section class="card"><div class="section-head"><h2>إرسال رسالة</h2><span class="section-kicker">ADMIN MESSAGING</span></div><form id="adminMessageForm"><div class="form-grid"><div><label for="composeClass">الفصل</label><select id="composeClass">${CLASS_OPTIONS}</select></div><div><label for="composeRecipient">المستلم</label><select id="composeRecipient"><option value="">كل الفصل</option></select></div><div class="full"><label for="composeBody">نص الرسالة</label><textarea id="composeBody" rows="3" required></textarea></div><div class="full"><button type="submit">إرسال الرسالة</button><div id="composeMsg" class="notice"></div></div></div></form></section><section class="card"><div class="section-head"><h2>رسائل الطلاب والمدرسين</h2><span class="section-kicker">CLASS MESSAGES</span></div><div class="toolbar"><div><label for="mClass">اختر الفصل</label><select id="mClass">${CLASS_OPTIONS}</select></div><button id="showMessages" type="button">عرض الرسائل</button><button id="clearAllMessages" type="button" class="danger">مسح سجل الرسائل من الجميع</button></div><p class="muted">زر المسح يحذف جميع الرسائل نهائيًا من الفصول الثلاثة ومن حسابات كل المستخدمين.</p></section><section class="card"><div id="mList" class="empty-state">جارٍ تحميل الرسائل...</div></section>`; $('showMessages').addEventListener('click',loadMessages); $('clearAllMessages').addEventListener('click',clearAllMessages); $('composeClass').addEventListener('change',updateComposeRecipients); $('adminMessageForm').addEventListener('submit',sendAdminMessage); await loadMessages(); updateComposeRecipients(); }
   async function clearAllMessages(){if(!confirm('تأكيد نهائي: سيتم حذف سجل الرسائل بالكامل من كل الفصول ومن حسابات جميع المستخدمين. لا يمكن التراجع عن ذلك.'))return;const b=$('clearAllMessages');if(b)b.disabled=true;try{const d=await api('/api/messages/clear',{method:'DELETE'});alert('تم حذف '+(d.deleted??0)+' رسالة من سجل المنظومة بالكامل.');await loadMessages();}catch(e){alert(e.message||'تعذر مسح سجل الرسائل.');}finally{if(b)b.disabled=false;}}

@@ -240,3 +240,13 @@
   #panel .workspace-head>div:first-of-type { flex:1 1 100% !important; }
   #panel .admin-top-actions { position:relative !important; }
 }
+
+
+/* Dedicated activity analytics page */
+.activity-hero{min-height:180px}
+.activity-card{padding:clamp(18px,3vw,26px)}
+.activity-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.activity-grid .class-tile{min-height:150px;display:flex;flex-direction:column;justify-content:center;gap:12px;padding:22px;border:1px solid #a98aff26;border-radius:18px;background:linear-gradient(145deg,#25203f,#19162f);transition:transform .2s,border-color .2s}
+.activity-grid .class-tile:hover{transform:translateY(-4px);border-color:#a98aff77}
+.activity-grid .class-tile b{font-size:clamp(20px,3vw,27px);overflow-wrap:anywhere}
+@media(max-width:700px){.activity-grid{grid-template-columns:1fr}.activity-grid .class-tile{min-height:112px;padding:17px}}

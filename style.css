@@ -196,3 +196,47 @@
   .workspace-head>div:first-of-type { flex-basis:100%; }
   .workspace #view { width:100%; }
 }
+
+
+/* Final mobile drawer layout: keep dashboard full-width; sidebar is opt-in only */
+@media (max-width: 1280px) {
+  #panel.dashboard { display:block !important; width:100% !important; max-width:100% !important; }
+  #panel.dashboard > .workspace { display:block !important; width:100% !important; max-width:100% !important; min-width:0 !important; }
+  #panel.dashboard > .sidebar {
+    position:fixed !important; z-index:420 !important;
+    top:12px !important; right:12px !important; bottom:12px !important; left:auto !important;
+    display:flex !important; flex-direction:column !important;
+    width:min(290px,calc(100vw - 48px)) !important; height:auto !important;
+    min-height:0 !important; max-height:calc(100dvh - 24px) !important;
+    overflow-y:auto !important; margin:0 !important;
+    visibility:hidden !important; pointer-events:none !important;
+    transform:translateX(calc(100% + 30px)) !important;
+    transition:transform .22s ease,visibility .22s ease !important;
+  }
+  #panel.dashboard > .sidebar.mobile-open {
+    visibility:visible !important; pointer-events:auto !important;
+    transform:translateX(0) !important;
+  }
+  #adminSideShade { display:none; }
+  #adminSideShade.show {
+    display:block !important; position:fixed !important; inset:0 !important;
+    z-index:410 !important; background:#05030dcc !important;
+  }
+  #panel .workspace { padding:0 !important; }
+  #panel .workspace-head { width:100% !important; }
+  #panel #view { width:100% !important; max-width:100% !important; }
+  #panel .admin-notification-panel {
+    position:fixed !important; z-index:500 !important;
+    top: max(90px, env(safe-area-inset-top) + 72px) !important;
+    right:12px !important; left:auto !important;
+    width:min(390px,calc(100vw - 24px)) !important;
+    max-width:calc(100vw - 24px) !important;
+    max-height:min(70dvh,570px) !important;
+  }
+}
+@media (max-width:560px) {
+  #panel .page-wrap { padding:10px 10px 26px !important; }
+  #panel .workspace-head { display:flex !important; flex-wrap:wrap !important; }
+  #panel .workspace-head>div:first-of-type { flex:1 1 100% !important; }
+  #panel .admin-top-actions { position:relative !important; }
+}

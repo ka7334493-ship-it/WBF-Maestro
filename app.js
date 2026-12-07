@@ -6,7 +6,7 @@
   const clearSession = () => window.WBF.clearSession();
   const getToken = () => window.WBF.getToken();
   const TITLES = { summary:'الرئيسية', activity:'نشاط المنظومة', createUser:'إضافة حسابات', accounts:'الحسابات المسجلة', messages:'رسائل الفصول', results:'نتائج الطلاب', exams:'إدارة الامتحانات', upload:'رفع ملفات PDF', videoUpload:'رفع الفيديوهات', library:'مكتبة الملفات', announcements:'الإعلانات' };
-  const SUBTITLES = { summary:'نظرة عامة على منظومة WBF', activity:'متابعة النشاط والإحصائيات العامة للمنظومة', createUser:'إنشاء حسابات الطلاب والمدرسين', accounts:'عرض الحسابات المسجلة وإدارتها', messages:'متابعة رسائل الفصول والرد عليها', results:'متابعة درجات ونتائج الطلاب', exams:'إدارة الامتحانات وحذفها من جميع الحسابات', upload:'رفع الملفات', library:'مكتبة الملفات', announcements:'إعلانات المنظومة' };
+  const SUBTITLES = { summary:'نظرة عامة على منظومة WBF', activity:'متابعة النشاط والإحصائيات العامة للمنظومة', createUser:'إنشاء حسابات الطلاب والمدرسين', accounts:'عرض الحسابات المسجلة وإدارتها', messages:'متابعة رسائل الفصول والرد عليها', results:'متابعة درجات ونتائج الطلاب', exams:'إدارة الامتحانات وحذفها من جميع الحسابات', upload:'رفع ملفات PDF', videoUpload:'إضافة فيديوهات YouTube', library:'مكتبة الملفات', announcements:'إعلانات المنظومة' };
   const CLASS_OPTIONS = '<option value="11">1/1</option><option value="12">1/2</option><option value="13">1/3</option>';
   let currentView = 'summary';
   let cachedUsers = [];

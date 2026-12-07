@@ -65,3 +65,7 @@
 .admin-image-ad b,.admin-image-ad small{display:block;overflow-wrap:anywhere;line-height:1.7}
 .admin-image-ad small{color:var(--muted);font-size:11px;margin-top:4px}
 @media(max-width:560px){.admin-image-ads{grid-template-columns:1fr}.admin-image-ad img{width:90px;flex-basis:90px}.admin-top-actions{gap:7px}.admin-pill{display:none}}
+
+
+/* Fix notification drawer position on narrow screens */
+@media(max-width:900px){.admin-notification-panel{left:auto;right:0;width:min(390px,calc(100vw - 56px));max-width:calc(100vw - 56px)}}

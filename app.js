@@ -36,7 +36,7 @@
     const updateHeroClock=()=>{
       const now=new Date(),greeting=now.getHours()<12?'صباح الخير':now.getHours()<18?'نهارك سعيد':'مساء الخير';
       const greet=$('heroGreeting'),date=$('heroDate'),clock=$('heroClock');
-      if(greet)greet.textContent=greeting+'، أهلًا بك في مايسترو';
+      if(greet)greet.textContent='صباح الخير يا قائد';
       if(date)date.textContent=now.toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
       if(clock)clock.textContent=now.toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'});
     };

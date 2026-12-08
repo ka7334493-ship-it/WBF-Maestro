@@ -405,5 +405,8 @@
   $('adminBell')?.addEventListener('click',toggleAdminNotifications); $('adminBellClose')?.addEventListener('click',toggleAdminNotifications);
   $('mainNav').addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(b){render(b.dataset.view);closeAdminMenu();}});
 
-  if(localStorage.getItem('wbf_role')==='admin'&&getToken())showPanel();else showLogin();
+  // Fail closed: every fresh page load starts at the password screen.
+  // The dashboard is revealed only after /api/login returns a valid admin token.
+  clearSession();
+  showLogin();
 })();

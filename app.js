@@ -219,39 +219,90 @@
     }
   }
   async function libraryView() {
-    $('view').innerHTML = '<section class="card"><div class="section-head"><h2>المكتبة الإلكترونية المركزية</h2><span class="section-kicker">UPLOAD ONCE · PUBLISH TO CLASSES</span></div><p class="muted">كل ملف يظهر هنا مرة واحدة. افتح توزيع الفصول لتحديد أين يظهر للطلاب.</p><div class="toolbar"><div><label for="libraryClass">تصفية حسب الفصل</label><select id="libraryClass"><option value="all">كل الملفات</option>'+CLASS_OPTIONS+'</select></div><button id="refreshLibrary" type="button">تحديث المكتبة</button></div><div class="library-search"><label for="librarySearch">بحث بالاسم أو المادة أو التصنيف</label><input id="librarySearch" type="search" placeholder="اكتب كلمة للبحث..."></div></section><section class="card"><div id="libraryList" class="empty-state">جارٍ تحميل الملفات...</div></section>';
-    $('libraryClass').addEventListener('change',loadLibrary);$('refreshLibrary').addEventListener('click',loadLibrary);$('librarySearch').addEventListener('input',filterLibrary);await loadLibrary();
+    $('view').innerHTML = '<section class="card"><div class="section-head"><h2>إدارة مكتبة المحتوى</h2><span class="section-kicker">CENTRAL MEDIA CONTROL</span></div><p class="muted">تحكم كامل في ملفات PDF والفيديوهات المرفوعة إلى مكتبة WBF. الحذف نهائي ويزيل الملف من التخزين.</p><div class="toolbar"><div><label for="libraryClass">تصفية ملفات PDF حسب الفصل</label><select id="libraryClass"><option value="all">كل الملفات</option>'+CLASS_OPTIONS+'</select></div><button id="refreshLibrary" type="button">تحديث المكتبة</button></div><div class="library-search"><label for="librarySearch">بحث في الملفات والفيديوهات</label><input id="librarySearch" type="search" placeholder="اكتب اسم الملف أو المادة أو عنوان الفيديو..."></div></section><section class="card"><div class="section-head"><h2>ملفات PDF</h2><span class="section-kicker" id="pdfCount">0 ملف</span></div><div class="toolbar"><label><input id="selectAllPdfs" type="checkbox"> تحديد كل ملفات PDF الظاهرة</label><div class="row-actions"><button id="deleteSelectedPdfs" class="danger" type="button">حذف المحدد</button><button id="deleteAllPdfs" class="danger" type="button">حذف كل ملفات PDF</button></div></div><div id="libraryList" class="empty-state">جارٍ تحميل الملفات...</div></section><section class="card"><div class="section-head"><h2>الفيديوهات</h2><span class="section-kicker" id="videoCount">0 فيديو</span></div><div class="toolbar"><label><input id="selectAllVideos" type="checkbox"> تحديد كل الفيديوهات الظاهرة</label><div class="row-actions"><button id="deleteSelectedVideos" class="danger" type="button">حذف المحدد</button><button id="deleteAllVideos" class="danger" type="button">حذف كل الفيديوهات</button></div></div><div id="videoLibraryList" class="empty-state">جارٍ تحميل الفيديوهات...</div></section>';
+    $('libraryClass').addEventListener('change',loadLibrary);
+    $('refreshLibrary').addEventListener('click',loadLibrary);
+    $('librarySearch').addEventListener('input',filterLibrary);
+    $('selectAllPdfs').addEventListener('change',e=>document.querySelectorAll('[data-select-pdf]').forEach(x=>x.checked=e.target.checked));
+    $('selectAllVideos').addEventListener('change',e=>document.querySelectorAll('[data-select-video]').forEach(x=>x.checked=e.target.checked));
+    $('deleteSelectedPdfs').addEventListener('click',()=>bulkDeleteMedia('pdf',selectedIds('pdf')));
+    $('deleteSelectedVideos').addEventListener('click',()=>bulkDeleteMedia('video',selectedIds('video')));
+    $('deleteAllPdfs').addEventListener('click',()=>bulkDeleteMedia('pdf',visibleMediaIds('pdf'),true));
+    $('deleteAllVideos').addEventListener('click',()=>bulkDeleteMedia('video',visibleMediaIds('video'),true));
+    await loadLibrary();
   }
   let libraryFiles = [];
+  let libraryVideos = [];
   async function loadLibrary() {
-    const list = $('libraryList');
-    if (!list) return;
-    list.className = 'empty-state';
-    list.textContent = 'جارٍ تحميل الملفات...';
+    const list=$('libraryList'), videoList=$('videoLibraryList');
+    if(!list||!videoList)return;
+    list.className='empty-state';list.textContent='جارٍ تحميل الملفات...';
+    videoList.className='empty-state';videoList.textContent='جارٍ تحميل الفيديوهات...';
     try {
-      const d = await api('/api/files?class_id=' + encodeURIComponent($('libraryClass').value));
-      libraryFiles = Array.isArray(d.files) ? d.files : [];
+      const cls=$('libraryClass').value;
+      const [fd,vd]=await Promise.all([
+        api('/api/files?class_id='+encodeURIComponent(cls)),
+        api('/api/videos')
+      ]);
+      libraryFiles=Array.isArray(fd.files)?fd.files:[];
+      libraryVideos=Array.isArray(vd.videos)?vd.videos:[];
       filterLibrary();
-    } catch (err) {
-      list.textContent = err.message;
-      list.className = 'empty-state error-text';
+    } catch(err) {
+      list.textContent=err.message||'تعذر تحميل المكتبة.';
+      list.className='empty-state error-text';
+      videoList.textContent=err.message||'تعذر تحميل الفيديوهات.';
+      videoList.className='empty-state error-text';
     }
   }
   function filterLibrary() {
-    const list = $('libraryList');
-    if (!list) return;
-    const q = ($('librarySearch')?.value || '').trim().toLowerCase();
-    const cls=$('libraryClass')?.value||'all'; const rows = libraryFiles.filter(f => (cls==='all'||f.class_id===cls||(f.class_id==='all'&&String(f.target_classes||'').split(',').includes(cls))) && [f.title, f.subject, f.category].some(v => String(v || '').toLowerCase().includes(q)));
-    if (!rows.length) {
-      list.className = 'empty-state';
-      list.textContent = libraryFiles.length ? 'لا توجد نتائج مطابقة للبحث.' : 'لا توجد ملفات مرفوعة لهذا الفصل حتى الآن.';
-      return;
+    const list=$('libraryList'),videoList=$('videoLibraryList');
+    if(!list||!videoList)return;
+    const q=($('librarySearch')?.value||'').trim().toLowerCase();
+    const cls=$('libraryClass')?.value||'all';
+    const files=libraryFiles.filter(f=>(cls==='all'||f.class_id===cls||(f.class_id==='all'&&String(f.target_classes||'').split(',').includes(cls)))&&[f.title,f.subject,f.category].some(v=>String(v||'').toLowerCase().includes(q)));
+    const videos=libraryVideos.filter(v=>[v.title,v.subject,v.description,v.video_url].some(x=>String(x||'').toLowerCase().includes(q)));
+    $('pdfCount').textContent=files.length+' ملف';
+    $('videoCount').textContent=videos.length+' فيديو';
+    if(!files.length){list.className='empty-state';list.textContent=libraryFiles.length?'لا توجد نتائج مطابقة للبحث أو الفصل.':'لا توجد ملفات PDF مرفوعة.';}
+    else {
+      list.className='file-list';
+      list.innerHTML=files.map(f=>{const targets=f.class_id==='all'?String(f.target_classes||'').split(',').filter(Boolean):[String(f.class_id)];return '<article class="file-row"><label><input type="checkbox" data-select-pdf value="'+esc(f.id)+'" aria-label="تحديد الملف"></label><div class="file-icon">PDF</div><div class="file-info"><b>'+esc(f.title)+'</b><small>'+esc(f.subject)+' · '+esc(f.category)+' · '+formatBytes(f.size)+'</small><small>الفصول: '+(targets.length?targets.map(className).join('، '):'غير منشور')+' · '+esc(f.created_at||'')+'</small><div class="publish-targets">'+['11','12','13'].map(c=>'<label><input type="checkbox" data-target-file="'+esc(f.id)+'" value="'+c+'" '+(targets.includes(c)?'checked':'')+'> فصل '+className(c)+'</label>').join('')+'<button type="button" data-save-targets="'+esc(f.id)+'">حفظ توزيع الفصول</button></div></div><div class="file-actions"><button type="button" data-download-file="'+esc(f.id)+'">تحميل</button><button type="button" class="danger" data-delete-file="'+esc(f.id)+'">حذف</button></div></article>';}).join('');
+      list.querySelectorAll('[data-save-targets]').forEach(b=>b.addEventListener('click',()=>saveFileTargets(b.dataset.saveTargets)));
+      list.querySelectorAll('[data-download-file]').forEach(b=>b.addEventListener('click',()=>downloadFile(b.dataset.downloadFile)));
+      list.querySelectorAll('[data-delete-file]').forEach(b=>b.addEventListener('click',()=>deleteFile(b.dataset.deleteFile)));
     }
-    list.className = 'file-list';
-    list.innerHTML = rows.map(f => {const targets=f.class_id==='all'?String(f.target_classes||'').split(',').filter(Boolean):[String(f.class_id)];return '<article class="file-row"><div class="file-icon">PDF</div><div class="file-info"><b>'+esc(f.title)+'</b><small>'+esc(f.subject)+' · '+esc(f.category)+' · '+formatBytes(f.size)+'</small><small>منشور في: '+(targets.length?targets.map(className).join('، '):'غير منشور بعد')+' · '+esc(f.created_at||'')+'</small><div class="publish-targets">'+['11','12','13'].map(c=>'<label><input type="checkbox" data-target-file="'+esc(f.id)+'" value="'+c+'" '+(targets.includes(c)?'checked':'')+'> فصل '+className(c)+'</label>').join('')+'<button type="button" data-save-targets="'+esc(f.id)+'">حفظ توزيع الفصول</button></div></div><div class="file-actions"><button type="button" data-download-file="'+esc(f.id)+'">تحميل</button><button type="button" class="danger" data-delete-file="'+esc(f.id)+'">حذف</button></div></article>';}).join('');
-    list.querySelectorAll('[data-save-targets]').forEach(btn=>btn.addEventListener('click',()=>saveFileTargets(btn.dataset.saveTargets)));
-    list.querySelectorAll('[data-download-file]').forEach(b => b.addEventListener('click', () => downloadFile(b.dataset.downloadFile)));
-    list.querySelectorAll('[data-delete-file]').forEach(b => b.addEventListener('click', () => deleteFile(b.dataset.deleteFile)));
+    if(!videos.length){videoList.className='empty-state';videoList.textContent=libraryVideos.length?'لا توجد نتائج مطابقة للبحث.':'لا توجد فيديوهات مرفوعة.';}
+    else {
+      videoList.className='file-list';
+      const base=String(window.WBF_API||window.WBF_CONFIG?.API_URL||'').replace(/\/$/,'');
+      videoList.innerHTML=videos.map(v=>'<article class="file-row"><label><input type="checkbox" data-select-video value="'+esc(v.id)+'" aria-label="تحديد الفيديو"></label><img src="'+esc(base+String(v.thumbnail_url||''))+'" alt="صورة الفيديو" loading="lazy" style="width:92px;height:66px;object-fit:cover;border-radius:10px" onerror="this.style.display=\'none\'"><div class="file-info"><b>'+esc(v.title)+'</b><small>'+esc(v.subject)+' · '+esc(v.created_at||'')+'</small><small>'+esc(v.description||'')+'</small><a href="'+esc(v.video_url)+'" target="_blank" rel="noopener">فتح الفيديو على YouTube</a></div><div class="file-actions"><button type="button" class="danger" data-delete-video="'+esc(v.id)+'">حذف</button></div></article>').join('');
+      videoList.querySelectorAll('[data-delete-video]').forEach(b=>b.addEventListener('click',()=>deleteVideo(b.dataset.deleteVideo)));
+    }
+    $('selectAllPdfs').checked=false;$('selectAllVideos').checked=false;
+  }
+  function selectedIds(kind){return [...document.querySelectorAll(kind==='pdf'?'[data-select-pdf]:checked':'[data-select-video]:checked')].map(x=>x.value);}
+  function visibleMediaIds(kind){
+    const q=($('librarySearch')?.value||'').trim().toLowerCase();
+    if(kind==='pdf'){const cls=$('libraryClass')?.value||'all';return libraryFiles.filter(f=>(cls==='all'||f.class_id===cls||(f.class_id==='all'&&String(f.target_classes||'').split(',').includes(cls)))&&[f.title,f.subject,f.category].some(v=>String(v||'').toLowerCase().includes(q))).map(f=>String(f.id));}
+    return libraryVideos.filter(v=>[v.title,v.subject,v.description,v.video_url].some(x=>String(x||'').toLowerCase().includes(q))).map(v=>String(v.id));
+  }
+  async function bulkDeleteMedia(kind,ids,all=false){
+    const unique=[...new Set(ids.map(String))];
+    if(!unique.length){alert('لا توجد عناصر محددة للحذف.');return;}
+    const label=kind==='pdf'?'ملف PDF':'فيديو';
+    const prompt=all?'تأكيد حذف جميع '+(kind==='pdf'?'ملفات PDF':'الفيديوهات')+' ('+unique.length+' عنصر) نهائيًا؟ سيتم حذفها من التخزين أيضًا.':'تأكيد حذف '+unique.length+' '+label+' محدد نهائيًا؟ سيتم حذفها من التخزين أيضًا.';
+    if(!confirm(prompt+' لا يمكن التراجع عن الحذف.'))return;
+    const buttons=[$('deleteSelectedPdfs'),$('deleteSelectedVideos'),$('deleteAllPdfs'),$('deleteAllVideos')].filter(Boolean);
+    buttons.forEach(b=>b.disabled=true);
+    let ok=0,failed=[];
+    try{
+      for(const id of unique){
+        try{await api((kind==='pdf'?'/api/files/':'/api/videos/')+encodeURIComponent(id),{method:'DELETE'});ok++;}
+        catch(e){failed.push(id+': '+(e.message||'فشل الحذف'));}
+      }
+      await loadLibrary();
+      alert('اكتمل الحذف: '+ok+' عنصر.'+(failed.length?'\nتعذر حذف '+failed.length+' عنصر:\n'+failed.slice(0,5).join('\n'):''));
+    }finally{buttons.forEach(b=>b.disabled=false);}
   }
   async function saveFileTargets(id) {
     const targets=[...document.querySelectorAll('[data-target-file="'+CSS.escape(id)+'"]:checked')].map(x=>x.value);
@@ -261,37 +312,23 @@
   async function downloadFile(id) {
     try {
       const base = String(window.WBF_API || '').replace(/\/$/, '');
-      const response = await fetch(base + '/api/files/' + encodeURIComponent(id) + '/download', {
-        headers: { Authorization: 'Bearer ' + getToken() }
-      });
-      if (!response.ok) {
-        let data = {};
-        try { data = await response.json(); } catch (_) {}
-        throw new Error(data.error || 'تعذر تحميل الملف (' + response.status + ')');
-      }
-      const blob = await response.blob();
-      const file = libraryFiles.find(x => String(x.id) === String(id));
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = (file?.title || 'WBF-file') + '.pdf';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 30000);
-    } catch (err) {
-      alert(err.message || 'تعذر تحميل الملف.');
-    }
+      const response = await fetch(base + '/api/files/' + encodeURIComponent(id) + '/download', {headers: { Authorization: 'Bearer ' + getToken() }});
+      if (!response.ok) {let data={};try{data=await response.json();}catch(_){}throw new Error(data.error||'تعذر تحميل الملف ('+response.status+')');}
+      const blob=await response.blob(),file=libraryFiles.find(x=>String(x.id)===String(id));
+      const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=(file?.title||'WBF-file')+'.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+    }catch(err){alert(err.message||'تعذر تحميل الملف.');}
   }
   async function deleteFile(id) {
-    const file = libraryFiles.find(x => String(x.id) === String(id));
-    if (!confirm('هل تريد حذف الملف "' + (file?.title || '') + '" نهائيًا؟')) return;
-    try {
-      await api('/api/files/' + encodeURIComponent(id), { method: 'DELETE' });
-      await loadLibrary();
-    } catch (err) {
-      alert(err.message || 'تعذر حذف الملف.');
-    }
+    const file=libraryFiles.find(x=>String(x.id)===String(id));
+    if(!confirm('هل تريد حذف الملف "'+(file?.title||'')+'" نهائيًا من المكتبة والتخزين؟'))return;
+    try{await api('/api/files/'+encodeURIComponent(id),{method:'DELETE'});await loadLibrary();}
+    catch(err){alert(err.message||'تعذر حذف الملف.');}
+  }
+  async function deleteVideo(id) {
+    const video=libraryVideos.find(x=>String(x.id)===String(id));
+    if(!confirm('هل تريد حذف الفيديو "'+(video?.title||'')+'" وصورته المصغرة نهائيًا؟'))return;
+    try{await api('/api/videos/'+encodeURIComponent(id),{method:'DELETE'});await loadLibrary();}
+    catch(err){alert(err.message||'تعذر حذف الفيديو.');}
   }
   async function uploadAdminAnnouncementImage(file) {
     if(!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size<1 || file.size>5*1024*1024) throw new Error('اختر صورة JPG أو PNG أو WEBP لا تتجاوز 5 ميجابايت.');

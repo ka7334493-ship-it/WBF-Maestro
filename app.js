@@ -227,8 +227,8 @@
     $('selectAllVideos').addEventListener('change',e=>document.querySelectorAll('[data-select-video]').forEach(x=>x.checked=e.target.checked));
     $('deleteSelectedPdfs').addEventListener('click',()=>bulkDeleteMedia('pdf',selectedIds('pdf')));
     $('deleteSelectedVideos').addEventListener('click',()=>bulkDeleteMedia('video',selectedIds('video')));
-    $('deleteAllPdfs').addEventListener('click',()=>bulkDeleteMedia('pdf',visibleMediaIds('pdf'),true));
-    $('deleteAllVideos').addEventListener('click',()=>bulkDeleteMedia('video',visibleMediaIds('video'),true));
+    $('deleteAllPdfs').addEventListener('click',()=>deleteAllMedia('pdf'));
+    $('deleteAllVideos').addEventListener('click',()=>deleteAllMedia('video'));
     await loadLibrary();
   }
   let libraryFiles = [];
@@ -285,6 +285,19 @@
     const q=($('librarySearch')?.value||'').trim().toLowerCase();
     if(kind==='pdf'){const cls=$('libraryClass')?.value||'all';return libraryFiles.filter(f=>(cls==='all'||f.class_id===cls||(f.class_id==='all'&&String(f.target_classes||'').split(',').includes(cls)))&&[f.title,f.subject,f.category].some(v=>String(v||'').toLowerCase().includes(q))).map(f=>String(f.id));}
     return libraryVideos.filter(v=>[v.title,v.subject,v.description,v.video_url].some(x=>String(x||'').toLowerCase().includes(q))).map(v=>String(v.id));
+  }
+  async function deleteAllMedia(kind){
+    try{
+      let ids=[];
+      if(kind==='pdf'){
+        const data=await api('/api/files?class_id=all');
+        ids=(Array.isArray(data.files)?data.files:[]).map(x=>String(x.id));
+      }else{
+        const data=await api('/api/videos');
+        ids=(Array.isArray(data.videos)?data.videos:[]).map(x=>String(x.id));
+      }
+      await bulkDeleteMedia(kind,ids,true);
+    }catch(err){alert(err.message||'تعذر جلب قائمة المحتوى قبل الحذف.');}
   }
   async function bulkDeleteMedia(kind,ids,all=false){
     const unique=[...new Set(ids.map(String))];

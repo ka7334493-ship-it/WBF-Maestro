@@ -274,3 +274,17 @@
 .wbf-ai-bubble.is-streaming::after{content:"▋";display:inline-block;margin-inline-start:4px;animation:wbfAiCursor 1s steps(2,start) infinite}
 @keyframes wbfAiCursor{to{visibility:hidden}}
 @media(prefers-reduced-motion:reduce){.wbf-ai-bubble.is-streaming::after{animation:none}}
+
+
+/* Per-book AI indexing progress */
+.index-progress{width:100%;margin-top:10px;padding:10px 12px;border:1px solid #a98aff30;border-radius:12px;background:#a98aff0b}
+.index-progress[hidden]{display:none!important}
+.index-progress-top{display:flex;align-items:center;gap:9px;min-width:0;color:#cfc6ee;font-size:.76rem;line-height:1.6}
+.index-progress-top>span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}
+.index-progress-top b{color:#e8ddff;font-variant-numeric:tabular-nums}
+.index-spinner{width:17px;height:17px;flex:0 0 17px;border:2px solid #a98aff35;border-top-color:#c5a6ff;border-radius:50%;animation:wbfIndexSpin .8s linear infinite}
+.index-progress-track{height:6px;margin-top:8px;overflow:hidden;border-radius:99px;background:#ffffff16}
+.index-progress-track i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#8052d8,#c5a6ff);transition:width .25s ease}
+.index-progress.is-active .index-progress-track i{min-width:3px}
+@keyframes wbfIndexSpin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.index-spinner{animation:none}.index-progress-track i{transition:none}}

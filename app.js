@@ -265,24 +265,7 @@ async function indexWbfPdf(fileId, onProgress = () => {}) {
   }
 }
 
-  async function uploadView(){ $('view').innerHTML='<section class="card"><h2>رفع ملفات PDF إلى المكتبة المركزية</h2><p class="muted">هذا القسم مخصص لملفات PDF فقط.</p><form id="fileUploadForm"><select id="fSubject" required><option value="">اختر المادة</option><option>اللغة العربية</option><option>اللغة الإنجليزية</option><option>الرياضيات</option><option>العلوم المتكاملة</option><option>التاريخ</option><option>الفلسفة والمنطق</option><option>اللغة الفرنسية</option><option>التربية الدينية</option><option>البرمجة</option></select><select id="fCategory"><option>كتب الوزارة</option><option>الأداء الصفي</option><option>الأداء المنزلي</option><option>الملخصات والمراجعة</option><option>الامتحانات</option></select><input id="fTitle" maxlength="180" required placeholder="اسم الملف الظاهر"><label for="fFile">ملف PDF حتى 1 جيجابايت</label><input id="fFile" type="file" accept=".pdf,application/pdf" required><small id="fFileInfo" class="muted">لم يتم اختيار ملف.</small><button id="startUpload" type="submit">رفع إلى المكتبة المركزية</button><div id="uploadProgressWrap" class="upload-progress hidden"><span id="uploadProgressText">جاهز</span><b id="uploadPercent">0%</b><progress id="uploadProgress" max="100" value="0"></progress></div><div id="uploadMsg" class="notice"></div></form></section><section class="card"><h3>فهرسة المكتبة الحالية</h3><p class="muted">افحص الكتب والملفات القديمة التي لم تُفهرس بعد، ليتمكن WBF AI من البحث داخلها.</p><button id="indexOldLibrary" type="button">فهرسة الملفات القديمة</button><div id="oldLibraryIndexStatus" class="notice" role="status"></div></section>'; $('fFile').addEventListener('change',()=>{const f=$('fFile').files[0];$('fFileInfo').textContent=f?f.name+' · '+formatBytes(f.size):'لم يتم اختيار ملف.';}); $('fileUploadForm').addEventListener('submit',uploadFile); $('indexOldLibrary').addEventListener('click',indexExistingLibrary); }
-  async function indexExistingLibrary(){
-    const button=$('indexOldLibrary'),status=$('oldLibraryIndexStatus');
-    button.disabled=true;status.textContent='جارٍ قراءة قائمة الملفات...';
-    try{
-      const data=await api('/api/ai/index/files');
-      const pending=(data.files||[]).filter(file=>file.index_status!=='ready');
-      if(!pending.length){status.textContent='كل ملفات المكتبة مفهرسة بالفعل.';return;}
-      let done=0,failed=0;
-      for(const file of pending){
-        status.textContent='فهرسة '+(done+failed+1)+' من '+pending.length+': '+file.title;
-        const result=await indexWbfPdf(file.id,message=>{status.textContent="فهرسة "+(done+failed+1)+" من "+pending.length+": "+file.title+" — "+message;});
-        if(result.ok)done++;else failed++;
-      }
-      status.textContent='انتهت العملية: تمت فهرسة '+done+' ملف، وتعذرت فهرسة '+failed+' ملف.';
-    }catch(error){status.textContent=error.message||'تعذرت فهرسة المكتبة.';}
-    finally{button.disabled=false;}
-  }
+  async function uploadView(){ $('view').innerHTML='<section class="card"><h2>رفع ملفات PDF إلى المكتبة المركزية</h2><p class="muted">هذا القسم مخصص لملفات PDF فقط.</p><form id="fileUploadForm"><select id="fSubject" required><option value="">اختر المادة</option><option>اللغة العربية</option><option>اللغة الإنجليزية</option><option>الرياضيات</option><option>العلوم المتكاملة</option><option>التاريخ</option><option>الفلسفة والمنطق</option><option>اللغة الفرنسية</option><option>التربية الدينية</option><option>البرمجة</option></select><select id="fCategory"><option>كتب الوزارة</option><option>الأداء الصفي</option><option>الأداء المنزلي</option><option>الملخصات والمراجعة</option><option>الامتحانات</option></select><input id="fTitle" maxlength="180" required placeholder="اسم الملف الظاهر"><label for="fFile">ملف PDF حتى 1 جيجابايت</label><input id="fFile" type="file" accept=".pdf,application/pdf" required><small id="fFileInfo" class="muted">لم يتم اختيار ملف.</small><button id="startUpload" type="submit">رفع إلى المكتبة المركزية</button><div id="uploadProgressWrap" class="upload-progress hidden"><span id="uploadProgressText">جاهز</span><b id="uploadPercent">0%</b><progress id="uploadProgress" max="100" value="0"></progress></div><div id="uploadMsg" class="notice"></div></form></section>'; $('fFile').addEventListener('change',()=>{const f=$('fFile').files[0];$('fFileInfo').textContent=f?f.name+' · '+formatBytes(f.size):'لم يتم اختيار ملف.';}); $('fileUploadForm').addEventListener('submit',uploadFile); }
   async function videoUploadView(){ $('view').innerHTML='<section class="card"><h2>رفع فيديو تعليمي</h2><p class="muted">أضف رابط YouTube وصورة مصغّرة ووصفًا ليظهر الفيديو للطلاب.</p><form id="videoUploadForm"><select id="vSubject" required><option value="">اختر المادة</option><option>اللغة العربية</option><option>اللغة الإنجليزية</option><option>الرياضيات</option><option>العلوم المتكاملة</option><option>التاريخ</option><option>الفلسفة والمنطق</option><option>اللغة الفرنسية</option><option>التربية الدينية</option><option>البرمجة</option></select><input id="vTitle" maxlength="180" required placeholder="عنوان الفيديو"><input id="vUrl" type="url" dir="ltr" required placeholder="رابط YouTube"><textarea id="vDescription" rows="4" maxlength="1200" required placeholder="وصف محتوى الفيديو"></textarea><label for="vThumbnail">الصورة المصغّرة JPG أو PNG أو WEBP — حتى 5 ميجابايت</label><input id="vThumbnail" type="file" accept="image/jpeg,image/png,image/webp" required><small id="vThumbnailInfo" class="muted">لم يتم اختيار صورة.</small><button id="saveVideo" type="submit">إضافة الفيديو</button><div id="videoUploadMsg" class="notice"></div></form></section>'; $('vThumbnail').addEventListener('change',()=>{const f=$('vThumbnail').files[0];$('vThumbnailInfo').textContent=f?f.name+' · '+formatBytes(f.size):'لم يتم اختيار صورة.';}); $('videoUploadForm').addEventListener('submit',async e=>{e.preventDefault();const f=$('vThumbnail').files[0];if(!f)return notice($('videoUploadMsg'),'اختر صورة مصغّرة.','error');if(!['image/jpeg','image/png','image/webp'].includes(f.type)||f.size<1||f.size>5*1024*1024)return notice($('videoUploadMsg'),'اختر صورة JPG أو PNG أو WEBP لا تتجاوز 5 ميجابايت.','error');const u=$('vUrl').value.trim();if(!(u.includes('youtube.com')||u.includes('youtu.be')))return notice($('videoUploadMsg'),'أدخل رابط YouTube صحيحًا.','error');const data=new FormData();data.append('subject',$('vSubject').value);data.append('title',$('vTitle').value.trim());data.append('description',$('vDescription').value.trim());data.append('video_url',u);data.append('thumbnail',f);const b=$('saveVideo');b.disabled=true;notice($('videoUploadMsg'),'جارٍ الرفع...');try{await api('/api/videos',{method:'POST',body:data});notice($('videoUploadMsg'),'تمت إضافة الفيديو بنجاح.','ok');$('videoUploadForm').reset();$('vThumbnailInfo').textContent='لم يتم اختيار صورة.';}catch(err){notice($('videoUploadMsg'),err.message||'فشل رفع الفيديو.','error');}finally{b.disabled=false;}}); }
   async function uploadFile(e) {
     e.preventDefault();
@@ -376,6 +359,8 @@ async function indexWbfPdf(fileId, onProgress = () => {}) {
   }
   let libraryFiles = [];
   let libraryVideos = [];
+  let libraryIndexStates = new Map();
+  let indexingLibraryFiles = new Map();
   async function loadLibrary() {
     const list=$('libraryList'), videoList=$('videoLibraryList');
     if(!list||!videoList)return;
@@ -383,12 +368,14 @@ async function indexWbfPdf(fileId, onProgress = () => {}) {
     videoList.className='empty-state';videoList.textContent='جارٍ تحميل الفيديوهات...';
     try {
       const cls=$('libraryClass').value;
-      const [fd,vd]=await Promise.all([
+      const [fd,vd,ix]=await Promise.all([
         api('/api/files?class_id='+encodeURIComponent(cls)),
-        api('/api/videos')
+        api('/api/videos'),
+        api('/api/ai/index/files').catch(()=>({files:[]}))
       ]);
       libraryFiles=Array.isArray(fd.files)?fd.files:[];
       libraryVideos=Array.isArray(vd.videos)?vd.videos:[];
+      libraryIndexStates=new Map((Array.isArray(ix.files)?ix.files:[]).map(item=>[String(item.id),item]));
       filterLibrary();
     } catch(err) {
       list.textContent=err.message||'تعذر تحميل المكتبة.';
@@ -409,7 +396,8 @@ async function indexWbfPdf(fileId, onProgress = () => {}) {
     if(!files.length){list.className='empty-state';list.textContent=libraryFiles.length?'لا توجد نتائج مطابقة للبحث أو الفصل.':'لا توجد ملفات PDF مرفوعة.';}
     else {
       list.className='file-list';
-      list.innerHTML=files.map(f=>{const targets=f.class_id==='all'?String(f.target_classes||'').split(',').filter(Boolean):[String(f.class_id)];return '<article class="file-row"><label><input type="checkbox" data-select-pdf value="'+esc(f.id)+'" aria-label="تحديد الملف"></label><div class="file-icon">PDF</div><div class="file-info"><b>'+esc(f.title)+'</b><small>'+esc(f.subject)+' · '+esc(f.category)+' · '+formatBytes(f.size)+'</small><small>الفصول: '+(targets.length?targets.map(className).join('، '):'غير منشور')+' · '+esc(f.created_at||'')+'</small><div class="publish-targets">'+['11','12','13'].map(c=>'<label><input type="checkbox" data-target-file="'+esc(f.id)+'" value="'+c+'" '+(targets.includes(c)?'checked':'')+'> فصل '+className(c)+'</label>').join('')+'<button type="button" data-save-targets="'+esc(f.id)+'">حفظ توزيع الفصول</button></div></div><div class="file-actions"><button type="button" data-download-file="'+esc(f.id)+'">تحميل</button><button type="button" class="danger" data-delete-file="'+esc(f.id)+'">حذف</button></div></article>';}).join('');
+      list.innerHTML=files.map(f=>{const targets=f.class_id==='all'?String(f.target_classes||'').split(',').filter(Boolean):[String(f.class_id)];const index=libraryIndexStates.get(String(f.id));const state=index?.index_status||'pending';const busy=indexingLibraryFiles.has(String(f.id));const stateText=busy?'قيد الفهرسة...':state==='ready'?'مفهرس':state==='failed'?'فشلت الفهرسة — يمكن إعادة المحاولة':'لم تتم الفهرسة';const actionText=busy?'جارٍ الفهرسة':state==='ready'?'إعادة الفهرسة':state==='failed'?'إعادة المحاولة':'فهرسة الكتاب';return '<article class="file-row"><label><input type="checkbox" data-select-pdf value="'+esc(f.id)+'" aria-label="تحديد الملف"></label><div class="file-icon">PDF</div><div class="file-info"><b>'+esc(f.title)+'</b><small>'+esc(f.subject)+' · '+esc(f.category)+' · '+formatBytes(f.size)+'</small><small>الفصول: '+(targets.length?targets.map(className).join('، '):'غير منشور')+' · '+esc(f.created_at||'')+'</small><small data-index-state="'+esc(f.id)+'" class="muted">'+stateText+'</small><div class="publish-targets">'+['11','12','13'].map(c=>'<label><input type="checkbox" data-target-file="'+esc(f.id)+'" value="'+c+'" '+(targets.includes(c)?'checked':'')+'> فصل '+className(c)+'</label>').join('')+'<button type="button" data-save-targets="'+esc(f.id)+'">حفظ توزيع الفصول</button></div></div><div class="file-actions"><button type="button" data-index-file="'+esc(f.id)+'" '+(busy?'disabled':'')+'>'+actionText+'</button><button type="button" data-download-file="'+esc(f.id)+'">تحميل</button><button type="button" class="danger" data-delete-file="'+esc(f.id)+'">حذف</button></div></article>';}).join('');
+      list.querySelectorAll('[data-index-file]').forEach(b=>b.addEventListener('click',()=>indexSingleLibraryFile(b.dataset.indexFile)));
       list.querySelectorAll('[data-save-targets]').forEach(b=>b.addEventListener('click',()=>saveFileTargets(b.dataset.saveTargets)));
       list.querySelectorAll('[data-download-file]').forEach(b=>b.addEventListener('click',()=>downloadFile(b.dataset.downloadFile)));
       list.querySelectorAll('[data-delete-file]').forEach(b=>b.addEventListener('click',()=>deleteFile(b.dataset.deleteFile)));
@@ -459,6 +447,31 @@ async function indexWbfPdf(fileId, onProgress = () => {}) {
       await loadLibrary();
       alert('اكتمل الحذف: '+ok+' عنصر.'+(failed.length?'\nتعذر حذف '+failed.length+' عنصر:\n'+failed.slice(0,5).join('\n'):''));
     }finally{buttons.forEach(b=>b.disabled=false);}
+  }
+  async function indexSingleLibraryFile(id) {
+    const file=libraryFiles.find(item=>String(item.id)===String(id));
+    if(!file||indexingLibraryFiles.has(String(id)))return;
+    const key=String(id);
+    const button=document.querySelector('[data-index-file="'+CSS.escape(key)+'"]');
+    const status=document.querySelector('[data-index-state="'+CSS.escape(key)+'"]');
+    if(button)button.disabled=true;
+    indexingLibraryFiles.set(key,true);
+    if(status)status.textContent='جارٍ تجهيز الفهرسة...';
+    try {
+      const result=await indexWbfPdf(key,message=>{
+        const current=document.querySelector('[data-index-state="'+CSS.escape(key)+'"]');
+        if(current)current.textContent=message;
+      });
+      if(!result.ok)throw new Error(result.error||'تعذرت فهرسة الكتاب.');
+      libraryIndexStates.set(key,{id:key,index_status:'ready',page_count:result.pages,chunk_count:result.chunks});
+      alert('تمت فهرسة "'+file.title+'" بنجاح. عدد الصفحات: '+result.pages+'، وعدد المقاطع: '+result.chunks+'، وصفحات OCR: '+result.ocr_pages+'.');
+    } catch(error) {
+      libraryIndexStates.set(key,{id:key,index_status:'failed',error_message:error.message||'تعذرت الفهرسة'});
+      alert('تعذرت فهرسة "'+file.title+'": '+(error.message||'حدث خطأ غير معروف.'));
+    } finally {
+      indexingLibraryFiles.delete(key);
+      filterLibrary();
+    }
   }
   async function saveFileTargets(id) {
     const targets=[...document.querySelectorAll('[data-target-file="'+CSS.escape(id)+'"]:checked')].map(x=>x.value);

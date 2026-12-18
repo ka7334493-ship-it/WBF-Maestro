@@ -121,23 +121,35 @@
     }
   }
   async function loadResults() { const list=$('rList');if(!list)return;list.className='empty-state';list.textContent='جارٍ تحميل النتائج...';try{const d=await api('/api/results?class_id='+encodeURIComponent($('rClass').value));const rows=Array.isArray(d.results)?d.results:[];if(!rows.length){list.textContent='لا توجد نتائج لهذا الفصل حتى الآن.';return;}list.className='';list.innerHTML=rows.map(r=>`<div class="list-row"><div><b>${esc(r.display_name||'طالب')}</b><small>${esc(r.exam_title||'امتحان')} · ${esc(r.created_at||'')}</small></div><strong>${esc(r.score)} / ${esc(r.total)}</strong></div>`).join('');}catch(e){list.textContent=e.message;}}
-  let maestroAiMessages = [];let maestroAiErrorMessage="";let maestroAiBusy=false;
+  const API = String(window.WBF_API || '').replace(/\/$/, '');
+  let maestroAiMessages = [];let maestroAiErrorMessage="";let maestroAiBusy=false;let maestroAiAbortController=null;
+  async function streamWbfAI(messages,onText,signal){
+    const response=await fetch(API+'/api/ai/chat',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+getToken()},body:JSON.stringify({messages,stream:true}),signal});
+    if(!response.ok){const data=await response.json().catch(()=>({}));throw Error(data.error||'تعذر تشغيل WBF AI ('+response.status+').');}
+    if(!response.body||typeof response.body.getReader!=='function')throw Error('المتصفح لا يدعم عرض الرد المباشر.');
+    const reader=response.body.getReader(),decoder=new TextDecoder();let buffer='',answer='';
+    const readLine=line=>{if(!line.startsWith('data:'))return;const raw=line.slice(5).trim();if(!raw||raw==='[DONE]')return;let data;try{data=JSON.parse(raw)}catch(e){return}const part=typeof data.response==='string'?data.response:typeof data.text==='string'?data.text:'';if(part){answer+=part;onText(answer)}};
+    while(true){const item=await reader.read();buffer+=decoder.decode(item.value||new Uint8Array(),{stream:!item.done});const lines=buffer.split(/\r?\n/);buffer=lines.pop()||'';lines.forEach(readLine);if(item.done){if(buffer)readLine(buffer);break;}}
+    return answer;
+  }
   function aiView() {
-    $('view').innerHTML = '<section class="card wbf-ai-card"><header class="wbf-ai-welcome"><div class="wbf-ai-orb">AI</div><div><b>WBF AI</b><p>مساعد لطيف يساعدك في أفكار المنظومة وتنظيم العمل.</p></div><button type="button" id="maestroAiClear" class="wbf-ai-clear">محادثة جديدة</button></header><div id="maestroAiMessages" class="wbf-ai-messages"></div><div id="maestroAiError" class="wbf-ai-error"></div><form id="maestroAiForm" class="wbf-ai-compose"><textarea id="maestroAiInput" rows="1" maxlength="5000" placeholder="اكتب سؤالك أو طلبك..." required></textarea><button id="maestroAiSend" type="submit">إرسال</button></form><div class="wbf-ai-footnote">لا ترسل كلمات مرور أو بيانات شخصية. راجع المعلومات المهمة قبل اعتمادها.</div></section>';
-    $('maestroAiError').textContent=maestroAiErrorMessage;$('maestroAiSend').disabled=maestroAiBusy;
+    $('view').innerHTML = '<section class="card wbf-ai-card"><header class="wbf-ai-welcome"><div class="wbf-ai-orb">AI</div><div><b>WBF AI</b><p>مساعد لطيف يساعدك في أفكار المنظومة وتنظيم العمل.</p></div><button type="button" id="maestroAiClear" class="wbf-ai-clear">محادثة جديدة</button></header><div id="maestroAiMessages" class="wbf-ai-messages"></div><div id="maestroAiError" class="wbf-ai-error"></div><form id="maestroAiForm" class="wbf-ai-compose"><textarea id="maestroAiInput" rows="1" maxlength="5000" placeholder="اكتب سؤالك أو طلبك..." required></textarea><button id="maestroAiStop" class="wbf-ai-stop" type="button" hidden>إيقاف</button><button id="maestroAiSend" type="submit">إرسال</button></form><div class="wbf-ai-footnote">لا ترسل كلمات مرور أو بيانات شخصية. راجع المعلومات المهمة قبل اعتمادها.</div></section>';
+    $('maestroAiError').textContent=maestroAiErrorMessage;$('maestroAiSend').disabled=maestroAiBusy;$('maestroAiStop').hidden=!maestroAiBusy;
     const list=$('maestroAiMessages');
     if(!maestroAiMessages.length){const welcome=document.createElement('div');welcome.className='wbf-ai-bubble assistant';welcome.textContent='أهلاً يا قائد! أنا WBF AI. أقدر أساعدك في التخطيط، ترتيب الأفكار، وصياغة المحتوى التعليمي.';list.appendChild(welcome);
       const prompts=document.createElement('div');prompts.className='wbf-ai-prompts';['اقترح تطويرًا للمنظومة','اكتب إعلانًا تعليميًا','ساعدني في تنظيم مهمة'].forEach(label=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>{$('maestroAiInput').value=label;$('maestroAiInput').focus()};prompts.appendChild(b)});list.appendChild(prompts);}
-    maestroAiMessages.forEach(m=>{const el=document.createElement('div');el.className='wbf-ai-bubble '+m.role;el.textContent=m.content;list.appendChild(el)});list.scrollTop=list.scrollHeight;
-    $('maestroAiClear').onclick=()=>{maestroAiMessages=[];aiView()};
+    maestroAiMessages.forEach((m,i)=>{const el=document.createElement('div');el.className='wbf-ai-bubble '+m.role;el.dataset.aiIndex=String(i);if(maestroAiBusy&&i===maestroAiMessages.length-1&&m.role==='assistant')el.classList.add('is-streaming');el.textContent=m.content;list.appendChild(el)});list.scrollTop=list.scrollHeight;
+    $('maestroAiClear').onclick=()=>{if(maestroAiAbortController)maestroAiAbortController.abort();maestroAiAbortController=null;maestroAiBusy=false;maestroAiMessages=[];aiView()};
+    $('maestroAiStop').onclick=()=>maestroAiAbortController?.abort();
     $('maestroAiForm').addEventListener('submit',sendMaestroAiMessage);
   }
   async function sendMaestroAiMessage(e){
     e.preventDefault();const input=$('maestroAiInput'),content=input.value.trim();if(!content||maestroAiBusy)return;
-    maestroAiMessages.push({role:'user',content});input.value='';maestroAiErrorMessage='';maestroAiBusy=true;aiView();
-    try{const d=await api('/api/ai/chat',{method:'POST',body:JSON.stringify({messages:maestroAiMessages.slice(-12)})});maestroAiMessages.push({role:'assistant',content:d.answer||'لم تصلني إجابة واضحة.'})}
-    catch(err){maestroAiErrorMessage=err.message||'تعذر الاتصال بالمساعد.'}
-    finally{maestroAiBusy=false;aiView()}
+    maestroAiMessages.push({role:'user',content},{role:'assistant',content:''});const answerIndex=maestroAiMessages.length-1;input.value='';maestroAiErrorMessage='';maestroAiBusy=true;aiView();
+    const bubble=$('maestroAiMessages')?.querySelector('[data-ai-index="'+answerIndex+'"]');maestroAiAbortController=new AbortController();
+    try{const answer=await streamWbfAI(maestroAiMessages.slice(-12),text=>{maestroAiMessages[answerIndex].content=text;if(bubble){bubble.textContent=text;$('maestroAiMessages').scrollTop=$('maestroAiMessages').scrollHeight}},maestroAiAbortController.signal);if(!answer.trim())throw Error('المساعد لم يُرجع إجابة واضحة.');maestroAiMessages[answerIndex].content=answer;}
+    catch(err){if(err.name==='AbortError'){if(!maestroAiMessages[answerIndex].content)maestroAiMessages[answerIndex].content='تم إيقاف الرد.';}else{maestroAiMessages.pop();maestroAiErrorMessage=err.message||'تعذر الاتصال بالمساعد.';}}
+    finally{maestroAiBusy=false;maestroAiAbortController=null;aiView();}
   }
 
 async function messagesView() { $('view').innerHTML=`<section class="card"><div class="section-head"><h2>إرسال رسالة</h2><span class="section-kicker">ADMIN MESSAGING</span></div><form id="adminMessageForm"><div class="form-grid"><div><label for="composeClass">الفصل</label><select id="composeClass">${CLASS_OPTIONS}</select></div><div><label for="composeRecipient">المستلم</label><select id="composeRecipient"><option value="">كل الفصل</option></select></div><div class="full"><label for="composeBody">نص الرسالة</label><textarea id="composeBody" rows="3" required></textarea></div><div class="full"><button type="submit">إرسال الرسالة</button><div id="composeMsg" class="notice"></div></div></div></form></section><section class="card"><div class="section-head"><h2>رسائل الطلاب والمدرسين</h2><span class="section-kicker">CLASS MESSAGES</span></div><div class="toolbar"><div><label for="mClass">اختر الفصل</label><select id="mClass">${CLASS_OPTIONS}</select></div><button id="showMessages" type="button">عرض الرسائل</button><button id="clearAllMessages" type="button" class="danger">مسح سجل الرسائل من الجميع</button></div><p class="muted">زر المسح يحذف جميع الرسائل نهائيًا من الفصول الثلاثة ومن حسابات كل المستخدمين.</p></section><section class="card"><div id="mList" class="empty-state">جارٍ تحميل الرسائل...</div></section>`; $('showMessages').addEventListener('click',loadMessages); $('clearAllMessages').addEventListener('click',clearAllMessages); $('composeClass').addEventListener('change',updateComposeRecipients); $('adminMessageForm').addEventListener('submit',sendAdminMessage); await loadMessages(); updateComposeRecipients(); }

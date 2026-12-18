@@ -9,7 +9,6 @@
   const SUBTITLES = { summary:'نظرة عامة على منظومة WBF', activity:'متابعة النشاط والإحصائيات العامة للمنظومة', createUser:'إنشاء حسابات الطلاب والمدرسين', accounts:'عرض الحسابات المسجلة وإدارتها', ai:'مساعد ذكي لتنظيم العمل والأفكار داخل المنظومة', results:'متابعة درجات ونتائج الطلاب', exams:'إدارة الامتحانات وحذفها من جميع الحسابات', upload:'رفع ملفات PDF', videoUpload:'إضافة فيديوهات YouTube', library:'مكتبة الملفات', announcements:'إعلانات المنظومة' };
   const CLASS_OPTIONS = '<option value="11">1/1</option><option value="12">1/2</option><option value="13">1/3</option>';
   let currentView = 'summary';
-  let cachedUsers = [];
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const className = id => ({'11':'1/1','12':'1/2','13':'1/3'}[String(id)] || String(id ?? 'غير محدد'));
   function notice(el, text, type='') { if (!el) return; el.textContent = text || ''; el.className = 'notice' + (type ? ' ' + type : ''); }
@@ -152,28 +151,7 @@
     finally{maestroAiBusy=false;maestroAiAbortController=null;aiView();}
   }
 
-async function messagesView() { $('view').innerHTML=`<section class="card"><div class="section-head"><h2>إرسال رسالة</h2><span class="section-kicker">ADMIN MESSAGING</span></div><form id="adminMessageForm"><div class="form-grid"><div><label for="composeClass">الفصل</label><select id="composeClass">${CLASS_OPTIONS}</select></div><div><label for="composeRecipient">المستلم</label><select id="composeRecipient"><option value="">كل الفصل</option></select></div><div class="full"><label for="composeBody">نص الرسالة</label><textarea id="composeBody" rows="3" required></textarea></div><div class="full"><button type="submit">إرسال الرسالة</button><div id="composeMsg" class="notice"></div></div></div></form></section><section class="card"><div class="section-head"><h2>رسائل الطلاب والمدرسين</h2><span class="section-kicker">CLASS MESSAGES</span></div><div class="toolbar"><div><label for="mClass">اختر الفصل</label><select id="mClass">${CLASS_OPTIONS}</select></div><button id="showMessages" type="button">عرض الرسائل</button><button id="clearAllMessages" type="button" class="danger">مسح سجل الرسائل من الجميع</button></div><p class="muted">زر المسح يحذف جميع الرسائل نهائيًا من الفصول الثلاثة ومن حسابات كل المستخدمين.</p></section><section class="card"><div id="mList" class="empty-state">جارٍ تحميل الرسائل...</div></section>`; $('showMessages').addEventListener('click',loadMessages); $('clearAllMessages').addEventListener('click',clearAllMessages); $('composeClass').addEventListener('change',updateComposeRecipients); $('adminMessageForm').addEventListener('submit',sendAdminMessage); await loadMessages(); updateComposeRecipients(); }
-  async function clearAllMessages(){if(!confirm('تأكيد نهائي: سيتم حذف سجل الرسائل بالكامل من كل الفصول ومن حسابات جميع المستخدمين. لا يمكن التراجع عن ذلك.'))return;const b=$('clearAllMessages');if(b)b.disabled=true;try{const d=await api('/api/messages/clear',{method:'DELETE'});alert('تم حذف '+(d.deleted??0)+' رسالة من سجل المنظومة بالكامل.');await loadMessages();}catch(e){alert(e.message||'تعذر مسح سجل الرسائل.');}finally{if(b)b.disabled=false;}}
-  function updateComposeRecipients(){const cls=$('composeClass').value;const select=$('composeRecipient');if(!select)return;const users=cachedUsers.filter(u=>String(u.class_id)===String(cls));select.innerHTML='<option value="">كل الفصل</option>'+users.map(u=>'<option value="'+esc(u.id)+'">'+esc(u.display_name)+' (@'+esc(u.username)+')</option>').join('');}
-  async function sendAdminMessage(e){e.preventDefault();const body=$('composeBody').value.trim();if(!body)return;const msg=$('composeMsg');try{await api('/api/messages',{method:'POST',body:JSON.stringify({class_id:$('composeClass').value,recipient_id:$('composeRecipient').value||null,body})});$('composeBody').value='';notice(msg,'تم إرسال الرسالة بنجاح.','ok');await loadMessages();}catch(err){notice(msg,err.message,'error');}}
-  async function loadMessages() {
-    const list=$('mList');if(!list)return;list.className='empty-state';list.textContent='جارٍ تحميل الرسائل...';
-    try {
-      const cls=$('mClass').value,[md,ud]=await Promise.all([api('/api/messages?class_id='+encodeURIComponent(cls)),api('/api/users')]);
-      const messages=Array.isArray(md.messages)?md.messages:[];cachedUsers=Array.isArray(ud.users)?ud.users:[];
-      if(!messages.length){list.textContent='لا توجد رسائل في هذا الفصل.';return;}
-      const byId=new Map(cachedUsers.map(u=>[String(u.id),u]));list.className='';
-      list.innerHTML=messages.map(m=>{
-        const admin=m.sender_id==='admin',user=byId.get(String(m.sender_id)),sender=admin?'قائد المنظومة':(user?.display_name||user?.username||'مستخدم');
-        const recipient=byId.get(String(m.recipient_id)),directed=m.recipient_id?'<span class="badge">إلى: '+esc(recipient?.display_name||'حساب')+'</span>':'';
-        return '<article class="message-card"><div class="section-head"><b>'+esc(sender)+'</b><span class="message-meta">فصل '+esc(className(m.class_id))+' '+directed+'</span></div><p class="message-body">'+esc(m.body)+'</p><div class="message-meta">'+esc(m.created_at||'')+'</div>'+(admin?'<button type="button" class="danger" data-admin-delete-message="'+esc(m.id)+'">إخفاء رسالتي</button>':'<div class="reply-box"><label for="reply-'+esc(m.id)+'">الرد على '+esc(sender)+'</label><textarea id="reply-'+esc(m.id)+'" rows="2" placeholder="اكتب ردك هنا"></textarea><button type="button" data-reply="'+esc(m.id)+'" data-recipient="'+esc(m.sender_id)+'" data-class="'+esc(m.class_id)+'">إرسال الرد</button></div>')+'</article>';
-      }).join('');
-      list.querySelectorAll('[data-reply]').forEach(b=>b.addEventListener('click',()=>replyMessage(b)));
-      list.querySelectorAll('[data-admin-delete-message]').forEach(b=>b.addEventListener('click',async()=>{if(!confirm('إخفاء الرسالة التي أرسلتها من حسابك فقط؟'))return;try{await api('/api/messages/'+encodeURIComponent(b.dataset.adminDeleteMessage),{method:'DELETE'});await loadMessages()}catch(err){alert(err.message)}}));
-    } catch(e) { list.textContent=e.message; }
-  }
-  async function replyMessage(button) { const body=$('reply-'+button.dataset.reply)?.value.trim();if(!body){alert('اكتب الرد أولًا.');return;}button.disabled=true;try{await api('/api/messages',{method:'POST',body:JSON.stringify({class_id:button.dataset.class,recipient_id:button.dataset.recipient,body})});alert('تم إرسال الرد بنجاح.');await loadMessages();}catch(e){alert(e.message);}finally{button.disabled=false;} }
-  function formatBytes(bytes) {
+function formatBytes(bytes) {
     const n = Number(bytes) || 0;
     if (n < 1024) return n + ' بايت';
     if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' كيلوبايت';
@@ -403,21 +381,14 @@ async function messagesView() { $('view').innerHTML=`<section class="card"><div 
   async function refreshAdminNotifications() {
     if(!getToken())return;
     try {
-      const [ad,m11,m12,m13]=await Promise.all([
-        api('/api/announcements?class_id=all'),
-        api('/api/messages?class_id=11'),
-        api('/api/messages?class_id=12'),
-        api('/api/messages?class_id=13')
-      ]);
-      const textAds=(ad.announcements||[]).filter(x=>!x.image_url).map(x=>({...x,kind:'إعلان نصي',sortAt:x.created_at||''}));
-      const messages=[...(m11.messages||[]),...(m12.messages||[]),...(m13.messages||[])].map(x=>({...x,title:'رسالة من '+(x.sender_name||'مستخدم'),kind:'رسالة • فصل '+className(x.class_id),sortAt:x.created_at||''}));
-      adminNotifications=[...textAds,...messages].sort((a,b)=>String(b.sortAt).localeCompare(String(a.sortAt)));
+      const ad=await api('/api/announcements?class_id=all');
+      adminNotifications=(ad.announcements||[]).filter(x=>!x.image_url).map(x=>({...x,kind:'إعلان نصي',sortAt:x.created_at||''})).sort((a,b)=>String(b.sortAt).localeCompare(String(a.sortAt)));
       const latest=adminNotifications[0]?.id||adminNotifications[0]?.created_at||'';
       const seen=localStorage.getItem(adminSeenKey);
       const dot=$('adminBellDot');if(dot)dot.hidden=!(latest&&latest!==seen);
       const list=$('adminNotificationList');
-      if(list)list.innerHTML=adminNotifications.length?adminNotifications.map(n=>'<article class="message-card admin-alert"><small>'+esc(n.kind)+'</small><b>'+esc(n.title||'')+'</b><p class="message-body">'+esc(n.body||'')+'</p><small class="message-meta">'+esc(n.sender_name||'')+' · '+esc(n.created_at||'')+'</small></article>').join(''):'<p class="muted">لا توجد إشعارات حاليًا.</p>';
-    } catch(err) { const list=$('adminNotificationList');if(list)list.textContent='تعذر تحميل الإشعارات: '+err.message; }
+      if(list)list.innerHTML=adminNotifications.length?adminNotifications.map(n=>'<article class="admin-notice-card admin-alert"><small>'+esc(n.kind)+'</small><b>'+esc(n.title||'')+'</b><p class="admin-notice-body">'+esc(n.body||'')+'</p><small class="admin-notice-meta">'+esc(n.sender_name||'')+' · '+esc(n.created_at||'')+'</small></article>').join(''):'<p class="muted">لا توجد إعلانات نصية حاليًا.</p>';
+    } catch(err) { const list=$('adminNotificationList');if(list)list.textContent='تعذر تحميل الإعلانات: '+err.message; }
   }
   function toggleAdminNotifications() {
     const panel=$('adminNotificationPanel');if(!panel)return;panel.hidden=!panel.hidden;
@@ -470,7 +441,7 @@ async function messagesView() { $('view').innerHTML=`<section class="card"><div 
       const cls=$('aFilter').value,d=await api('/api/announcements?class_id='+encodeURIComponent(cls)),rows=Array.isArray(d.announcements)?d.announcements:[];
       if(!rows.length){list.textContent='لا توجد إعلانات منشورة لهذا الاختيار.';return;}
       list.className='';
-      list.innerHTML=rows.map(item=>'<article class="message-card">'+(item.image_url?'<img class="admin-announcement-poster" data-announcement-image="'+esc(item.id)+'" alt="صورة الإعلان" loading="lazy">':'')+'<div class="section-head"><b>'+esc(item.title||'إعلان')+'</b><span class="badge">'+(item.class_id==='all'?'كل مستخدمي WBF':'فصل '+esc(className(item.class_id)))+'</span></div><p class="message-body">'+esc(item.body||'').replace(/\\n/g,'<br>')+'</p><div class="message-meta">'+esc(item.sender_name||'قائد المنظومة')+' · '+esc(item.created_at||'')+'</div>'+'<div class="row-actions"><button type="button" class="danger" data-delete-announcement="'+esc(item.id)+'">حذف الإعلان</button></div>'+'</article>').join('');
+      list.innerHTML=rows.map(item=>'<article class="admin-notice-card">'+(item.image_url?'<img class="admin-announcement-poster" data-announcement-image="'+esc(item.id)+'" alt="صورة الإعلان" loading="lazy">':'')+'<div class="section-head"><b>'+esc(item.title||'إعلان')+'</b><span class="badge">'+(item.class_id==='all'?'كل مستخدمي WBF':'فصل '+esc(className(item.class_id)))+'</span></div><p class="admin-notice-body">'+esc(item.body||'').replace(/\\n/g,'<br>')+'</p><div class="admin-notice-meta">'+esc(item.sender_name||'قائد المنظومة')+' · '+esc(item.created_at||'')+'</div>'+'<div class="row-actions"><button type="button" class="danger" data-delete-announcement="'+esc(item.id)+'">حذف الإعلان</button></div>'+'</article>').join('');
       await loadAdminAnnouncementImages(list);
       list.querySelectorAll('[data-delete-announcement]').forEach(btn=>btn.addEventListener('click',()=>deleteAnnouncement(btn.dataset.deleteAnnouncement)));
     } catch(err) { list.textContent=err.message;list.className='empty-state error-text'; }

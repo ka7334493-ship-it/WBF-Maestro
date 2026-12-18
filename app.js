@@ -275,7 +275,7 @@ async function indexWbfPdf(fileId, onProgress = () => {}) {
       let done=0,failed=0;
       for(const file of pending){
         status.textContent='فهرسة '+(done+failed+1)+' من '+pending.length+': '+file.title;
-        const result=await indexWbfPdf(file.id);
+        const result=await indexWbfPdf(file.id,message=>{status.textContent="فهرسة "+(done+failed+1)+" من "+pending.length+": "+file.title+" — "+message;});
         if(result.ok)done++;else failed++;
       }
       status.textContent='انتهت العملية: تمت فهرسة '+done+' ملف، وتعذرت فهرسة '+failed+' ملف.';

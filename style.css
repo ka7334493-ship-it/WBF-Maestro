@@ -250,3 +250,20 @@
 .activity-grid .class-tile:hover{transform:translateY(-4px);border-color:#a98aff77}
 .activity-grid .class-tile b{font-size:clamp(20px,3vw,27px);overflow-wrap:anywhere}
 @media(max-width:700px){.activity-grid{grid-template-columns:1fr}.activity-grid .class-tile{min-height:112px;padding:17px}}
+
+/* WBF AI chat */
+.wbf-ai-card{padding:0!important;overflow:hidden;background:linear-gradient(155deg,#1b1733,#151326)}
+.wbf-ai-welcome{display:flex;align-items:center;gap:12px;padding:16px;border-bottom:1px solid #ffffff16;background:#ffffff05}
+.wbf-ai-orb{width:46px;height:46px;flex:0 0 46px;display:grid;place-items:center;border-radius:16px;background:linear-gradient(140deg,#b99aff,#8150d8);font-weight:950;color:#fff}
+.wbf-ai-welcome>div:nth-child(2){min-width:0;flex:1}.wbf-ai-welcome b{display:block}.wbf-ai-welcome p{margin:3px 0 0;color:#a9a2c2;font-size:.8rem;line-height:1.7}
+.wbf-ai-clear{border:1px solid #ffffff20;background:#ffffff0a;color:#f1edff;border-radius:11px;padding:9px 11px;font-size:.78rem;white-space:nowrap}
+.wbf-ai-messages{min-height:310px;max-height:min(58dvh,650px);overflow:auto;display:flex;flex-direction:column;gap:12px;padding:18px}
+.wbf-ai-bubble{max-width:min(88%,680px);padding:12px 15px;border-radius:17px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.9;font-size:.92rem}
+.wbf-ai-bubble.assistant{align-self:flex-start;background:#ffffff0c;border:1px solid #ffffff12;border-top-right-radius:5px;color:#f3f1ff}
+.wbf-ai-bubble.user{align-self:flex-end;background:#8957ed2b;border:1px solid #a98aff44;border-top-left-radius:5px}
+.wbf-ai-prompts{display:flex;flex-wrap:wrap;gap:8px;align-self:flex-start}.wbf-ai-prompts button{border:1px solid #a98aff55;background:#8957ed20;color:#e8ddff;border-radius:99px;padding:8px 12px;font-size:.78rem}
+.wbf-ai-compose{display:flex;align-items:flex-end;gap:9px;padding:13px;border-top:1px solid #ffffff12;background:#ffffff04}
+.wbf-ai-compose textarea{flex:1;min-height:48px;max-height:130px;resize:vertical;border:1px solid #ffffff20;border-radius:14px;background:#100e20;color:#fff;padding:12px;line-height:1.6}
+.wbf-ai-compose button{min-height:48px;border:0;border-radius:13px;padding:0 19px;background:linear-gradient(120deg,#b99aff,#8150d8);color:#fff;font-weight:900}
+.wbf-ai-error{padding:0 14px;color:#ff9aa5;font-size:.82rem}.wbf-ai-footnote{padding:0 15px 12px;color:#8e88a7;font-size:.72rem}
+@media(max-width:560px){.wbf-ai-welcome{padding:12px;gap:9px}.wbf-ai-orb{width:39px;height:39px;flex-basis:39px}.wbf-ai-welcome p{font-size:.72rem}.wbf-ai-clear{padding:8px;font-size:.7rem}.wbf-ai-messages{padding:13px;min-height:280px}.wbf-ai-bubble{max-width:94%;font-size:.87rem}.wbf-ai-compose{padding:10px}.wbf-ai-compose button{padding:0 13px}}

@@ -157,6 +157,69 @@ function formatBytes(bytes) {
     if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' كيلوبايت';
     return (n / (1024 * 1024)).toFixed(1) + ' ميجابايت';
   }
+
+let wbfPdfJsPromise = null;
+async function ensureWbfPdfJs() {
+  if (window.pdfjsLib) return window.pdfjsLib;
+  if (!wbfPdfJsPromise) wbfPdfJsPromise = new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
+    script.onload = () => window.pdfjsLib ? resolve(window.pdfjsLib) : reject(new Error("تعذر تحميل قارئ PDF."));
+    script.onerror = () => reject(new Error("تعذر تحميل مكتبة قراءة PDF. تحقق من الإنترنت."));
+    document.head.appendChild(script);
+  });
+  const lib = await wbfPdfJsPromise;
+  lib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  return lib;
+}
+async function indexWbfPdf(fileId, onProgress = () => {}) {
+  let pdf = null;
+  try {
+    await api("/api/ai/index/start", { method: "POST", body: JSON.stringify({ file_id: fileId }) });
+    onProgress("جارٍ فتح الملف واستخراج النص...");
+    const lib = await ensureWbfPdfJs();
+    const apiBase = String(window.WBF_API || window.WBF_CONFIG?.API_URL || "").replace(/\/$/, "");
+    const tokenValue = typeof getToken === "function" ? getToken() : token;
+    const task = lib.getDocument({
+      url: apiBase + "/api/files/" + encodeURIComponent(fileId) + "/download",
+      httpHeaders: { Authorization: "Bearer " + tokenValue },
+      rangeChunkSize: 1024 * 1024,
+      disableStream: true,
+      disableAutoFetch: true
+    });
+    pdf = await task.promise;
+    let batch = [], saved = 0;
+    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+      const page = await pdf.getPage(pageNumber);
+      const textContent = await page.getTextContent();
+      const pageText = textContent.items.map(item => item.str || "").join(" ").replace(/\s+/g, " ").trim();
+      page.cleanup();
+      if (!pageText) continue;
+      for (let offset = 0, chunkIndex = 0; offset < pageText.length; offset += 1400, chunkIndex++) {
+        batch.push({ page_number: pageNumber, chunk_index: chunkIndex, content: pageText.slice(offset, offset + 1400) });
+        if (batch.length >= 10) {
+          const result = await api("/api/ai/index/chunk", { method: "POST", body: JSON.stringify({ file_id: fileId, chunks: batch }) });
+          saved += Number(result.saved || batch.length);
+          batch = [];
+        }
+      }
+      onProgress("فهرسة الصفحات " + pageNumber + " من " + pdf.numPages + "...");
+    }
+    if (batch.length) {
+      const result = await api("/api/ai/index/chunk", { method: "POST", body: JSON.stringify({ file_id: fileId, chunks: batch }) });
+      saved += Number(result.saved || batch.length);
+    }
+    if (!saved) throw new Error("لم أجد نصًا قابلًا للاستخراج. قد يكون الملف مصوّرًا ويحتاج إلى OCR.");
+    const completed = await api("/api/ai/index/complete", { method: "POST", body: JSON.stringify({ file_id: fileId, page_count: pdf.numPages }) });
+    return { ok: true, pages: completed.page_count, chunks: completed.chunk_count };
+  } catch (error) {
+    try { await api("/api/ai/index/fail", { method: "POST", body: JSON.stringify({ file_id: fileId, error: error.message || "تعذر استخراج النص" }) }); } catch (_) {}
+    return { ok: false, error: error.message || "تعذرت فهرسة الملف." };
+  } finally {
+    try { if (pdf) await pdf.destroy(); } catch (_) {}
+  }
+}
+
   async function uploadView(){ $('view').innerHTML='<section class="card"><h2>رفع ملفات PDF إلى المكتبة المركزية</h2><p class="muted">هذا القسم مخصص لملفات PDF فقط.</p><form id="fileUploadForm"><select id="fSubject" required><option value="">اختر المادة</option><option>اللغة العربية</option><option>اللغة الإنجليزية</option><option>الرياضيات</option><option>العلوم المتكاملة</option><option>التاريخ</option><option>الفلسفة والمنطق</option><option>اللغة الفرنسية</option><option>التربية الدينية</option><option>البرمجة</option></select><select id="fCategory"><option>كتب الوزارة</option><option>الأداء الصفي</option><option>الأداء المنزلي</option><option>الملخصات والمراجعة</option><option>الامتحانات</option></select><input id="fTitle" maxlength="180" required placeholder="اسم الملف الظاهر"><label for="fFile">ملف PDF حتى 1 جيجابايت</label><input id="fFile" type="file" accept=".pdf,application/pdf" required><small id="fFileInfo" class="muted">لم يتم اختيار ملف.</small><button id="startUpload" type="submit">رفع إلى المكتبة المركزية</button><div id="uploadProgressWrap" class="upload-progress hidden"><span id="uploadProgressText">جاهز</span><b id="uploadPercent">0%</b><progress id="uploadProgress" max="100" value="0"></progress></div><div id="uploadMsg" class="notice"></div></form></section>'; $('fFile').addEventListener('change',()=>{const f=$('fFile').files[0];$('fFileInfo').textContent=f?f.name+' · '+formatBytes(f.size):'لم يتم اختيار ملف.';}); $('fileUploadForm').addEventListener('submit',uploadFile); }
   async function videoUploadView(){ $('view').innerHTML='<section class="card"><h2>رفع فيديو تعليمي</h2><p class="muted">أضف رابط YouTube وصورة مصغّرة ووصفًا ليظهر الفيديو للطلاب.</p><form id="videoUploadForm"><select id="vSubject" required><option value="">اختر المادة</option><option>اللغة العربية</option><option>اللغة الإنجليزية</option><option>الرياضيات</option><option>العلوم المتكاملة</option><option>التاريخ</option><option>الفلسفة والمنطق</option><option>اللغة الفرنسية</option><option>التربية الدينية</option><option>البرمجة</option></select><input id="vTitle" maxlength="180" required placeholder="عنوان الفيديو"><input id="vUrl" type="url" dir="ltr" required placeholder="رابط YouTube"><textarea id="vDescription" rows="4" maxlength="1200" required placeholder="وصف محتوى الفيديو"></textarea><label for="vThumbnail">الصورة المصغّرة JPG أو PNG أو WEBP — حتى 5 ميجابايت</label><input id="vThumbnail" type="file" accept="image/jpeg,image/png,image/webp" required><small id="vThumbnailInfo" class="muted">لم يتم اختيار صورة.</small><button id="saveVideo" type="submit">إضافة الفيديو</button><div id="videoUploadMsg" class="notice"></div></form></section>'; $('vThumbnail').addEventListener('change',()=>{const f=$('vThumbnail').files[0];$('vThumbnailInfo').textContent=f?f.name+' · '+formatBytes(f.size):'لم يتم اختيار صورة.';}); $('videoUploadForm').addEventListener('submit',async e=>{e.preventDefault();const f=$('vThumbnail').files[0];if(!f)return notice($('videoUploadMsg'),'اختر صورة مصغّرة.','error');if(!['image/jpeg','image/png','image/webp'].includes(f.type)||f.size<1||f.size>5*1024*1024)return notice($('videoUploadMsg'),'اختر صورة JPG أو PNG أو WEBP لا تتجاوز 5 ميجابايت.','error');const u=$('vUrl').value.trim();if(!(u.includes('youtube.com')||u.includes('youtu.be')))return notice($('videoUploadMsg'),'أدخل رابط YouTube صحيحًا.','error');const data=new FormData();data.append('subject',$('vSubject').value);data.append('title',$('vTitle').value.trim());data.append('description',$('vDescription').value.trim());data.append('video_url',u);data.append('thumbnail',f);const b=$('saveVideo');b.disabled=true;notice($('videoUploadMsg'),'جارٍ الرفع...');try{await api('/api/videos',{method:'POST',body:data});notice($('videoUploadMsg'),'تمت إضافة الفيديو بنجاح.','ok');$('videoUploadForm').reset();$('vThumbnailInfo').textContent='لم يتم اختيار صورة.';}catch(err){notice($('videoUploadMsg'),err.message||'فشل رفع الفيديو.','error');}finally{b.disabled=false;}}); }
   async function uploadFile(e) {
@@ -217,14 +280,16 @@ function formatBytes(bytes) {
         percent.textContent = done + '%';
       }
       progressText.textContent = 'جارٍ اعتماد الملف في المكتبة...';
-      await api('/api/files/complete', {
+      const completed = await api('/api/files/complete', {
         method: 'POST',
         body: JSON.stringify({ upload_id: init.upload_id, parts })
       });
+      progressText.textContent = 'اكتمل الرفع — جارٍ تجهيز محتوى الملف للذكاء الاصطناعي...';
+      const indexed = await indexWbfPdf(completed.file_id, text => { progressText.textContent = text; });
       progress.value = 100;
       percent.textContent = '100%';
-      progressText.textContent = 'اكتمل الرفع';
-      notice($('uploadMsg'), 'تم رفع الملف مرة واحدة إلى المكتبة المركزية. افتح المكتبة لتحديد الفصول.', 'ok');
+      progressText.textContent = indexed.ok ? 'اكتمل الرفع والفهرسة' : 'اكتمل الرفع — الفهرسة تحتاج متابعة';
+      notice($('uploadMsg'), indexed.ok ? 'تم رفع الملف وفهرسة محتواه. أصبح WBF AI قادرًا على البحث فيه.' : 'تم رفع الملف بنجاح، لكن تعذرت فهرسته: ' + indexed.error, indexed.ok ? 'ok' : 'error');
       $('fileUploadForm').reset();
       $('fFileInfo').textContent = 'لم يتم اختيار ملف.';
     } catch (err) {

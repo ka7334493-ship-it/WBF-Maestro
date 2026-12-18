@@ -396,7 +396,7 @@ async function indexWbfPdf(fileId, onProgress = () => {}) {
     if(!files.length){list.className='empty-state';list.textContent=libraryFiles.length?'لا توجد نتائج مطابقة للبحث أو الفصل.':'لا توجد ملفات PDF مرفوعة.';}
     else {
       list.className='file-list';
-      list.innerHTML=files.map(f=>{const targets=f.class_id==='all'?String(f.target_classes||'').split(',').filter(Boolean):[String(f.class_id)];const index=libraryIndexStates.get(String(f.id));const state=index?.index_status||'pending';const busy=indexingLibraryFiles.has(String(f.id));const stateText=busy?'قيد الفهرسة...':state==='ready'?'مفهرس':state==='failed'?'فشلت الفهرسة — يمكن إعادة المحاولة':'لم تتم الفهرسة';const actionText=busy?'جارٍ الفهرسة':state==='ready'?'إعادة الفهرسة':state==='failed'?'إعادة المحاولة':'فهرسة الكتاب';return '<article class="file-row"><label><input type="checkbox" data-select-pdf value="'+esc(f.id)+'" aria-label="تحديد الملف"></label><div class="file-icon">PDF</div><div class="file-info"><b>'+esc(f.title)+'</b><small>'+esc(f.subject)+' · '+esc(f.category)+' · '+formatBytes(f.size)+'</small><small>الفصول: '+(targets.length?targets.map(className).join('، '):'غير منشور')+' · '+esc(f.created_at||'')+'</small><small data-index-state="'+esc(f.id)+'" class="muted">'+stateText+'</small><div class="publish-targets">'+['11','12','13'].map(c=>'<label><input type="checkbox" data-target-file="'+esc(f.id)+'" value="'+c+'" '+(targets.includes(c)?'checked':'')+'> فصل '+className(c)+'</label>').join('')+'<button type="button" data-save-targets="'+esc(f.id)+'">حفظ توزيع الفصول</button></div></div><div class="file-actions"><button type="button" data-index-file="'+esc(f.id)+'" '+(busy?'disabled':'')+'>'+actionText+'</button><button type="button" data-download-file="'+esc(f.id)+'">تحميل</button><button type="button" class="danger" data-delete-file="'+esc(f.id)+'">حذف</button></div></article>';}).join('');
+      list.innerHTML=files.map(f=>{const targets=f.class_id==='all'?String(f.target_classes||'').split(',').filter(Boolean):[String(f.class_id)];const index=libraryIndexStates.get(String(f.id));const state=index?.index_status||'pending';const busy=indexingLibraryFiles.has(String(f.id));const stateText=busy?'قيد الفهرسة...':state==='ready'?'مفهرس':state==='failed'?'فشلت الفهرسة — يمكن إعادة المحاولة':'لم تتم الفهرسة';const actionText=busy?'جارٍ الفهرسة':state==='ready'?'إعادة الفهرسة':state==='failed'?'إعادة المحاولة':'فهرسة الكتاب';return '<article class="file-row"><label><input type="checkbox" data-select-pdf value="'+esc(f.id)+'" aria-label="تحديد الملف"></label><div class="file-icon">PDF</div><div class="file-info"><b>'+esc(f.title)+'</b><small>'+esc(f.subject)+' · '+esc(f.category)+' · '+formatBytes(f.size)+'</small><small>الفصول: '+(targets.length?targets.map(className).join('، '):'غير منشور')+' · '+esc(f.created_at||'')+'</small><small data-index-state="'+esc(f.id)+'" class="muted">'+stateText+'</small><div class="index-progress '+(busy?'is-active':'')+'" data-index-progress="'+esc(f.id)+'" '+(busy?'':'hidden')+'><div class="index-progress-top"><span class="index-spinner" aria-hidden="true"></span><span data-index-progress-label="'+esc(f.id)+'">'+(busy?'جارٍ تجهيز الفهرسة...':'')+'</span><b data-index-percent="'+esc(f.id)+'">0%</b></div><div class="index-progress-track"><i data-index-bar="'+esc(f.id)+'" style="width:0%"></i></div></div><div class="publish-targets">'+['11','12','13'].map(c=>'<label><input type="checkbox" data-target-file="'+esc(f.id)+'" value="'+c+'" '+(targets.includes(c)?'checked':'')+'> فصل '+className(c)+'</label>').join('')+'<button type="button" data-save-targets="'+esc(f.id)+'">حفظ توزيع الفصول</button></div></div><div class="file-actions"><button type="button" data-index-file="'+esc(f.id)+'" '+(busy?'disabled':'')+'>'+actionText+'</button><button type="button" data-download-file="'+esc(f.id)+'">تحميل</button><button type="button" class="danger" data-delete-file="'+esc(f.id)+'">حذف</button></div></article>';}).join('');
       list.querySelectorAll('[data-index-file]').forEach(b=>b.addEventListener('click',()=>indexSingleLibraryFile(b.dataset.indexFile)));
       list.querySelectorAll('[data-save-targets]').forEach(b=>b.addEventListener('click',()=>saveFileTargets(b.dataset.saveTargets)));
       list.querySelectorAll('[data-download-file]').forEach(b=>b.addEventListener('click',()=>downloadFile(b.dataset.downloadFile)));
@@ -454,13 +454,29 @@ async function indexWbfPdf(fileId, onProgress = () => {}) {
     const key=String(id);
     const button=document.querySelector('[data-index-file="'+CSS.escape(key)+'"]');
     const status=document.querySelector('[data-index-state="'+CSS.escape(key)+'"]');
-    if(button)button.disabled=true;
     indexingLibraryFiles.set(key,true);
-    if(status)status.textContent='جارٍ تجهيز الفهرسة...';
+    filterLibrary();
+    const updateProgress=(message,percent)=>{
+      const current=document.querySelector('[data-index-state="'+CSS.escape(key)+'"]');
+      const label=document.querySelector('[data-index-progress-label="'+CSS.escape(key)+'"]');
+      const bar=document.querySelector('[data-index-bar="'+CSS.escape(key)+'"]');
+      const value=document.querySelector('[data-index-percent="'+CSS.escape(key)+'"]');
+      const wrap=document.querySelector('[data-index-progress="'+CSS.escape(key)+'"]');
+      if(current)current.textContent=message;
+      if(label)label.textContent=message;
+      if(Number.isFinite(percent)){
+        const safe=Math.max(0,Math.min(100,percent));
+        if(bar)bar.style.width=safe+'%';
+        if(value)value.textContent=Math.round(safe)+'%';
+      }
+      if(wrap)wrap.classList.add('is-active');
+    };
+    updateProgress('جارٍ تجهيز الفهرسة...',0);
     try {
       const result=await indexWbfPdf(key,message=>{
-        const current=document.querySelector('[data-index-state="'+CSS.escape(key)+'"]');
-        if(current)current.textContent=message;
+        const match=String(message).match(/الصفحة\\s+(\\d+)\\s+من\\s+(\\d+)/);
+        const percent=match?Math.round(Number(match[1])/Math.max(1,Number(match[2]))*100):undefined;
+        updateProgress(message,percent);
       });
       if(!result.ok)throw new Error(result.error||'تعذرت فهرسة الكتاب.');
       libraryIndexStates.set(key,{id:key,index_status:'ready',page_count:result.pages,chunk_count:result.chunks});

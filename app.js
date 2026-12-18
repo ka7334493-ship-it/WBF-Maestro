@@ -9,6 +9,7 @@
   const SUBTITLES = { summary:'نظرة عامة على منظومة WBF', activity:'متابعة النشاط والإحصائيات العامة للمنظومة', createUser:'إنشاء حسابات الطلاب والمدرسين', accounts:'عرض الحسابات المسجلة وإدارتها', ai:'مساعد ذكي لتنظيم العمل والأفكار داخل المنظومة', results:'متابعة درجات ونتائج الطلاب', exams:'إدارة الامتحانات وحذفها من جميع الحسابات', upload:'رفع ملفات PDF', videoUpload:'إضافة فيديوهات YouTube', library:'مكتبة الملفات', announcements:'إعلانات المنظومة' };
   const CLASS_OPTIONS = '<option value="11">1/1</option><option value="12">1/2</option><option value="13">1/3</option>';
   let currentView = 'summary';
+  let cachedUsers = [];
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const className = id => ({'11':'1/1','12':'1/2','13':'1/3'}[String(id)] || String(id ?? 'غير محدد'));
   function notice(el, text, type='') { if (!el) return; el.textContent = text || ''; el.className = 'notice' + (type ? ' ' + type : ''); }

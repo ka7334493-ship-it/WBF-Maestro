@@ -154,55 +154,97 @@
   }
 
 
+
   let aiKnowledgeDocuments=[];
   let aiKnowledgeEditingId="";
+  let aiKnowledgeActiveTab="overview";
   const aiKnowledgeRoleLabels={student:"مساعد الطلبة",teacher:"مساعد المعلمين",admin:"مساعد المايسترو"};
   async function aiKnowledgeLibraryView(){
-    $('view').innerHTML='<section class="card ai-knowledge-hero"><span class="section-kicker">WBF AI KNOWLEDGE HUB</span><h2>المكتبة المركزية للذكاء الاصطناعي</h2><p class="muted">ارفع ملفات TXT مرة واحدة، وحدد المساعد أو المساعدين الذين يمكنهم الاستفادة من محتواها. البحث والمعالجة يتمان على الخادم.</p></section>'+
-    '<section class="card"><div class="section-head"><h2 id="aiKnowledgeFormTitle">إضافة ملف معرفة</h2><span class="section-kicker">NEW KNOWLEDGE</span></div><form id="aiKnowledgeForm" class="ai-knowledge-form"><div class="form-grid">'+
-    '<div><label for="aiKnowledgeTitle">اسم الملف</label><input id="aiKnowledgeTitle" maxlength="140" placeholder="مثال: دليل منهج الرياضيات" required></div>'+
-    '<div><label for="aiKnowledgeDescription">وصف مختصر</label><input id="aiKnowledgeDescription" maxlength="500" placeholder="الصف والمادة ومحتوى الملف"></div>'+
-    '<div class="full"><label for="aiKnowledgeFile">ملف نصي TXT</label><input id="aiKnowledgeFile" type="file" accept=".txt,text/plain"><small class="muted">الحد الأقصى 500 ألف حرف لكل ملف. يمكنك أيضًا لصق النص مباشرة.</small></div>'+
-    '<div class="full"><label for="aiKnowledgeText">محتوى المعرفة</label><textarea id="aiKnowledgeText" rows="9" maxlength="500000" placeholder="اختر ملف TXT أو الصق النص هنا..." required></textarea></div>'+
-    '<div class="full"><label>توزيع الملف على المساعدين</label><div class="ai-knowledge-targets"><label><input type="checkbox" name="aiKnowledgeTarget" value="student" checked> مساعد الطلبة</label><label><input type="checkbox" name="aiKnowledgeTarget" value="teacher"> مساعد المعلمين</label><label><input type="checkbox" name="aiKnowledgeTarget" value="admin"> مساعد المايسترو</label></div></div>'+
-    '<div class="full row-actions"><button id="aiKnowledgeSave" type="submit">حفظ ونشر المعرفة</button><button id="aiKnowledgeCancel" class="secondary" type="button" hidden>إلغاء التعديل</button><span id="aiKnowledgeMessage" class="notice" role="status"></span></div></div></form></section>'+
-    '<section class="card"><div class="section-head"><h2>ملفات المكتبة المركزية</h2><button id="aiKnowledgeRefresh" class="secondary" type="button">تحديث</button></div><div id="aiKnowledgeList" class="ai-knowledge-list">جارٍ تحميل المكتبة...</div></section>';
-    $('aiKnowledgeFile').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;if(file.size>500000){notice($('aiKnowledgeMessage'),'حجم الملف أكبر من 500 كيلوبايت. قسّم الملف إلى ملفات أصغر.','error');e.target.value='';return;}try{const content=await file.text();$('aiKnowledgeText').value=content;if(!$('aiKnowledgeTitle').value.trim())$('aiKnowledgeTitle').value=file.name.replace(/\.txt$/i,'');notice($('aiKnowledgeMessage'),'تمت قراءة الملف. اضغط حفظ ونشر المعرفة.','success');}catch(error){notice($('aiKnowledgeMessage'),'تعذرت قراءة الملف النصي.','error');}});
-    $('aiKnowledgeForm').addEventListener('submit',saveAiKnowledgeDocument);
-    $('aiKnowledgeCancel').addEventListener('click',resetAiKnowledgeForm);
-    $('aiKnowledgeRefresh').addEventListener('click',loadAiKnowledgeDocuments);
-    $('aiKnowledgeList').addEventListener('click',handleAiKnowledgeListAction);
+    $('view').innerHTML='<section class="ai-hub-head"><div><span class="section-kicker">WBF AI KNOWLEDGE HUB</span><h2>المكتبة المركزية للذكاء الاصطناعي</h2><p>مركز واحد لإدارة المعرفة وتوزيعها على المساعدين الثلاثة.</p></div><div class="ai-hub-head-mark">WBF<br><b>AI</b></div></section>'+
+    '<nav class="ai-hub-tabs" aria-label="أقسام المكتبة"><button type="button" data-ai-tab="overview" class="active">نظرة عامة</button><button type="button" data-ai-tab="files">ملفات المعرفة</button><button type="button" data-ai-tab="editor">إضافة معرفة</button></nav>'+
+    '<div id="aiKnowledgePanel" class="ai-hub-panel"><div class="ai-hub-loading">جارٍ تحميل بيانات المكتبة...</div></div>';
+    $('aiKnowledgePanel').addEventListener('click',handleAiKnowledgePanelAction);
+    $('aiKnowledgePanel').addEventListener('submit',saveAiKnowledgeDocument);
+    $('aiKnowledgePanel').addEventListener('change',handleAiKnowledgePanelChange);
+    $('view').querySelector('.ai-hub-tabs').addEventListener('click',event=>{const tab=event.target.closest('[data-ai-tab]');if(tab)switchAiKnowledgeTab(tab.dataset.aiTab);});
     await loadAiKnowledgeDocuments();
   }
   async function loadAiKnowledgeDocuments(){
-    const list=$('aiKnowledgeList');if(!list)return;list.textContent='جارٍ تحميل المكتبة...';
-    try{const data=await api('/api/ai/knowledge');aiKnowledgeDocuments=Array.isArray(data.documents)?data.documents:[];renderAiKnowledgeDocuments();}
-    catch(error){list.textContent=error.message||'تعذر تحميل مكتبة المعرفة.';list.className='ai-knowledge-list error-text';}
+    const panel=$('aiKnowledgePanel');if(!panel)return;
+    try{const data=await api('/api/ai/knowledge');aiKnowledgeDocuments=Array.isArray(data.documents)?data.documents:[];renderAiKnowledgeTab();}
+    catch(error){panel.innerHTML='<div class="ai-hub-empty"><b>تعذر تحميل المكتبة</b><p>'+esc(error.message||'راجع اتصال الخادم ثم حاول مرة أخرى.')+'</p><button type="button" data-ai-refresh>إعادة المحاولة</button></div>';}
   }
-  function renderAiKnowledgeDocuments(){
-    const list=$('aiKnowledgeList');if(!list)return;list.className='ai-knowledge-list';
-    if(!aiKnowledgeDocuments.length){list.textContent='المكتبة فارغة حاليًا. أضف أول ملف معرفة من النموذج أعلاه.';return;}
-    list.innerHTML=aiKnowledgeDocuments.map(doc=>{const targets=String(doc.targets||'').split(',').filter(Boolean);const targetText=targets.map(role=>aiKnowledgeRoleLabels[role]||role).join('، ')||'غير موزع';
-      return '<article class="ai-knowledge-item"><div class="ai-knowledge-item-main"><b>'+esc(doc.title)+'</b><p>'+esc(doc.description||'بدون وصف')+'</p><small>'+esc(targetText)+' · '+Number(doc.chunk_count||0)+' مقطع · '+Number(doc.character_count||0).toLocaleString('ar-EG')+' حرف</small></div><div class="row-actions"><button type="button" data-ai-knowledge-edit="'+esc(doc.id)+'" class="secondary">تعديل</button><button type="button" data-ai-knowledge-delete="'+esc(doc.id)+'" class="danger">حذف</button></div></article>';}).join('');
+  function switchAiKnowledgeTab(tab){
+    if(!['overview','files','editor'].includes(tab))return;
+    aiKnowledgeActiveTab=tab;
+    document.querySelectorAll('.ai-hub-tabs [data-ai-tab]').forEach(button=>button.classList.toggle('active',button.dataset.aiTab===tab));
+    renderAiKnowledgeTab();
   }
-  async function handleAiKnowledgeListAction(event){
-    const edit=event.target.closest('[data-ai-knowledge-edit]'),remove=event.target.closest('[data-ai-knowledge-delete]');
-    if(edit){edit.disabled=true;try{const data=await api('/api/ai/knowledge/'+encodeURIComponent(edit.dataset.aiKnowledgeEdit));const doc=data.document;aiKnowledgeEditingId=doc.id;$('aiKnowledgeFormTitle').textContent='تعديل ملف معرفة';$('aiKnowledgeTitle').value=doc.title||'';$('aiKnowledgeDescription').value=doc.description||'';$('aiKnowledgeText').value=doc.content||'';$('aiKnowledgeFile').value='';document.querySelectorAll('[name="aiKnowledgeTarget"]').forEach(x=>x.checked=(doc.targets||[]).includes(x.value));$('aiKnowledgeSave').textContent='حفظ التعديلات';$('aiKnowledgeCancel').hidden=false;$('aiKnowledgeFormTitle').scrollIntoView({behavior:'smooth',block:'center'});}catch(error){alert(error.message||'تعذر تحميل الملف للتعديل.');}finally{edit.disabled=false;}}
-    if(remove){if(!confirm('هل تريد حذف ملف المعرفة نهائيًا من المكتبة المركزية؟'))return;remove.disabled=true;try{await api('/api/ai/knowledge/'+encodeURIComponent(remove.dataset.aiKnowledgeDelete),{method:'DELETE'});if(aiKnowledgeEditingId===remove.dataset.aiKnowledgeDelete)resetAiKnowledgeForm();await loadAiKnowledgeDocuments();}catch(error){alert(error.message||'تعذر حذف الملف.');remove.disabled=false;}}
+  function renderAiKnowledgeTab(){
+    const panel=$('aiKnowledgePanel');if(!panel)return;
+    if(aiKnowledgeActiveTab==='overview')renderAiKnowledgeOverview(panel);
+    else if(aiKnowledgeActiveTab==='files')renderAiKnowledgeFiles(panel);
+    else renderAiKnowledgeEditor(panel);
+  }
+  function renderAiKnowledgeOverview(panel){
+    const roles=['student','teacher','admin'];
+    const cards=roles.map(role=>{
+      const docs=aiKnowledgeDocuments.filter(doc=>String(doc.targets||'').split(',').includes(role));
+      return '<article class="ai-hub-assistant"><div class="ai-hub-assistant-icon">'+(role==='student'?'ط':role==='teacher'?'م':'ق')+'</div><div><h3>'+aiKnowledgeRoleLabels[role]+'</h3><p>'+docs.length+' ملف معرفة مخصص</p></div><button type="button" class="ai-hub-text-button" data-ai-filter-role="'+role+'">عرض الملفات</button></article>';
+    }).join('');
+    panel.innerHTML='<div class="ai-hub-overview-top"><div><span class="section-kicker">LIBRARY OVERVIEW</span><h3>إدارة المعرفة من مكان واحد</h3><p>اختار المساعد اللي عايز تدير محتواه، أو انتقل مباشرة لملفات المكتبة.</p></div><button type="button" data-ai-tab="editor" class="ai-hub-primary">+ إضافة ملف معرفة</button></div>'+
+    '<div class="ai-hub-stats"><article><span>إجمالي الملفات</span><b>'+aiKnowledgeDocuments.length+'</b></article><article><span>إجمالي المقاطع المفهرسة</span><b>'+aiKnowledgeDocuments.reduce((sum,d)=>sum+Number(d.chunk_count||0),0).toLocaleString('ar-EG')+'</b></article><article><span>المساعدون</span><b>3</b></article></div>'+
+    '<div class="ai-hub-section-title"><div><h3>المساعدون</h3><p>كل مساعد له مجموعة معرفة مستقلة.</p></div></div><div class="ai-hub-assistant-grid">'+cards+'</div>'+
+    '<div class="ai-hub-tip"><b>طريقة العمل</b><span>أضف ملف TXT، ثم حدد المساعد الذي سيستخدم محتواه. الطالب لن يرى ملفات المعلمين أو المايسترو.</span></div>';
+  }
+  function renderAiKnowledgeFiles(panel,filterRole=""){
+    const rows=aiKnowledgeDocuments.filter(doc=>!filterRole||String(doc.targets||'').split(',').includes(filterRole));
+    panel.innerHTML='<div class="ai-hub-page-head"><div><span class="section-kicker">KNOWLEDGE FILES</span><h3>ملفات المعرفة</h3><p>كل الملفات الموجودة وتوزيعها على المساعدين.</p></div><button type="button" data-ai-tab="editor" class="ai-hub-primary">+ إضافة ملف</button></div>'+
+    '<div class="ai-hub-filter"><label for="aiKnowledgeRoleFilter">عرض ملفات</label><select id="aiKnowledgeRoleFilter"><option value="">كل المساعدين</option><option value="student" '+(filterRole==='student'?'selected':'')+'>مساعد الطلبة</option><option value="teacher" '+(filterRole==='teacher'?'selected':'')+'>مساعد المعلمين</option><option value="admin" '+(filterRole==='admin'?'selected':'')+'>مساعد المايسترو</option></select><button type="button" data-ai-refresh class="ai-hub-secondary">تحديث</button></div>'+
+    (rows.length?'<div class="ai-hub-table-wrap"><table class="ai-hub-table"><thead><tr><th>اسم الملف</th><th>المساعد المخصص</th><th>المقاطع</th><th>الإجراءات</th></tr></thead><tbody>'+rows.map(doc=>'<tr><td><b>'+esc(doc.title)+'</b><small>'+esc(doc.description||'بدون وصف')+'</small></td><td>'+String(doc.targets||'').split(',').filter(Boolean).map(role=>'<span class="ai-hub-tag">'+aiKnowledgeRoleLabels[role]+'</span>').join(' ')+'</td><td>'+Number(doc.chunk_count||0).toLocaleString('ar-EG')+'</td><td><div class="ai-hub-actions"><button type="button" data-ai-edit="'+esc(doc.id)+'">تعديل</button><button type="button" class="delete" data-ai-delete="'+esc(doc.id)+'">حذف</button></div></td></tr>').join('')+'</tbody></table></div>':'<div class="ai-hub-empty"><b>لا توجد ملفات هنا حتى الآن</b><p>ابدأ بإضافة أول ملف معرفة للمساعد المحدد.</p><button type="button" data-ai-tab="editor">إضافة ملف معرفة</button></div>');
+  }
+  function renderAiKnowledgeEditor(panel){
+    panel.innerHTML='<div class="ai-hub-page-head"><div><span class="section-kicker">'+(aiKnowledgeEditingId?'EDIT KNOWLEDGE':'ADD KNOWLEDGE')+'</span><h3>'+(aiKnowledgeEditingId?'تعديل ملف معرفة':'إضافة ملف معرفة جديد')+'</h3><p>حمّل ملف TXT أو الصق النص، ثم اختر المساعدين المسموح لهم باستخدامه.</p></div></div>'+
+    '<form id="aiKnowledgeForm" class="ai-hub-editor"><div class="ai-hub-editor-fields"><label>اسم الملف<input id="aiKnowledgeTitle" maxlength="140" placeholder="مثال: منهج الرياضيات - الصف الأول الثانوي" required></label><label>وصف الملف <small>(اختياري)</small><input id="aiKnowledgeDescription" maxlength="500" placeholder="المادة والصف ومحتوى الملف"></label></div>'+
+    '<div class="ai-hub-upload"><div class="ai-hub-upload-symbol">TXT</div><div><b>استيراد ملف نصي</b><p>اختر ملف TXT من جهازك، وسيتم وضع محتواه في المحرر.</p></div><label class="ai-hub-file-button">اختيار ملف<input id="aiKnowledgeFile" type="file" accept=".txt,text/plain" hidden></label></div>'+
+    '<label class="ai-hub-content-label">محتوى المعرفة<textarea id="aiKnowledgeText" maxlength="500000" rows="12" placeholder="اكتب المحتوى هنا أو استورد ملف TXT..." required></textarea><small>الحد الأقصى 500 ألف حرف لكل ملف.</small></label>'+
+    '<div class="ai-hub-target-box"><div><b>توزيع المعرفة</b><p>حدد المساعد أو المساعدين الذين يمكنهم البحث داخل هذا الملف.</p></div><div class="ai-hub-target-options"><label><input type="checkbox" name="aiKnowledgeTarget" value="student"> مساعد الطلبة</label><label><input type="checkbox" name="aiKnowledgeTarget" value="teacher"> مساعد المعلمين</label><label><input type="checkbox" name="aiKnowledgeTarget" value="admin"> مساعد المايسترو</label></div></div>'+
+    '<div class="ai-hub-form-footer"><span id="aiKnowledgeMessage" role="status"></span><div><button type="button" class="ai-hub-secondary" data-ai-tab="files">إلغاء</button><button id="aiKnowledgeSave" type="submit" class="ai-hub-primary">'+(aiKnowledgeEditingId?'حفظ التعديلات':'حفظ الملف وتوزيعه')+'</button></div></div></form>';
+    if(aiKnowledgeEditingId){
+      const doc=aiKnowledgeDocuments.find(item=>item.id===aiKnowledgeEditingId);
+      if(doc){$('aiKnowledgeTitle').value=doc.title||'';$('aiKnowledgeDescription').value=doc.description||'';document.querySelectorAll('[name="aiKnowledgeTarget"]').forEach(x=>x.checked=String(doc.targets||'').split(',').includes(x.value));}
+      api('/api/ai/knowledge/'+encodeURIComponent(aiKnowledgeEditingId)).then(data=>{if(aiKnowledgeEditingId===(data.document||{}).id&&$('aiKnowledgeText'))$('aiKnowledgeText').value=data.document.content||'';}).catch(error=>notice($('aiKnowledgeMessage'),error.message||'تعذر تحميل محتوى الملف.','error'));
+    }
+  }
+  async function handleAiKnowledgePanelChange(event){
+    if(event.target.id==='aiKnowledgeRoleFilter'){renderAiKnowledgeFiles($('aiKnowledgePanel'),event.target.value);return;}
+    if(event.target.id==='aiKnowledgeFile'){
+      const file=event.target.files?.[0];if(!file)return;
+      if(file.size>500000){alert('حجم الملف أكبر من 500 كيلوبايت. قسّم الملف إلى ملفات أصغر.');event.target.value='';return;}
+      try{const content=await file.text();$('aiKnowledgeText').value=content;if(!$('aiKnowledgeTitle').value.trim())$('aiKnowledgeTitle').value=file.name.replace(/\.txt$/i,'');notice($('aiKnowledgeMessage'),'تم استيراد الملف النصي. راجع المحتوى ثم احفظ.','success');}
+      catch(error){notice($('aiKnowledgeMessage'),'تعذرت قراءة الملف النصي.','error');}
+    }
+  }
+  async function handleAiKnowledgePanelAction(event){
+    const tab=event.target.closest('[data-ai-tab]'),refresh=event.target.closest('[data-ai-refresh]'),filter=event.target.closest('[data-ai-filter-role]'),edit=event.target.closest('[data-ai-edit]'),remove=event.target.closest('[data-ai-delete]');
+    if(tab){switchAiKnowledgeTab(tab.dataset.aiTab);return;}
+    if(refresh){await loadAiKnowledgeDocuments();return;}
+    if(filter){aiKnowledgeActiveTab='files';document.querySelectorAll('.ai-hub-tabs [data-ai-tab]').forEach(button=>button.classList.toggle('active',button.dataset.aiTab==='files'));renderAiKnowledgeFiles($('aiKnowledgePanel'),filter.dataset.aiFilterRole);return;}
+    if(edit){aiKnowledgeEditingId=edit.dataset.aiEdit;switchAiKnowledgeTab('editor');return;}
+    if(remove){if(!confirm('هل تريد حذف ملف المعرفة نهائيًا؟'))return;remove.disabled=true;try{await api('/api/ai/knowledge/'+encodeURIComponent(remove.dataset.aiDelete),{method:'DELETE'});if(aiKnowledgeEditingId===remove.dataset.aiDelete)aiKnowledgeEditingId='';await loadAiKnowledgeDocuments();}catch(error){alert(error.message||'تعذر حذف الملف.');remove.disabled=false;}}
   }
   async function saveAiKnowledgeDocument(event){
-    event.preventDefault();const button=$('aiKnowledgeSave'),file=$('aiKnowledgeFile').files?.[0];let content=$('aiKnowledgeText').value;
+    if(event.target.id!=='aiKnowledgeForm')return;
+    event.preventDefault();const button=$('aiKnowledgeSave'),file=$('aiKnowledgeFile')?.files?.[0];let content=$('aiKnowledgeText').value;
     if(file){try{content=await file.text();}catch(error){notice($('aiKnowledgeMessage'),'تعذرت قراءة الملف النصي.','error');return;}}
     const targets=[...document.querySelectorAll('[name="aiKnowledgeTarget"]:checked')].map(x=>x.value);
     if(!targets.length){notice($('aiKnowledgeMessage'),'حدد مساعدًا واحدًا على الأقل.','error');return;}
-    if(!content.trim()){notice($('aiKnowledgeMessage'),'اختر ملف TXT أو اكتب محتوى المعرفة.','error');return;}
-    if(content.length>500000){notice($('aiKnowledgeMessage'),'النص أكبر من 500 ألف حرف. قسّمه إلى ملفات أصغر.','error');return;}
-    button.disabled=true;notice($('aiKnowledgeMessage'),'جارٍ تجهيز المقاطع وحفظ المعرفة على الخادم...');
-    try{const payload={title:$('aiKnowledgeTitle').value.trim(),description:$('aiKnowledgeDescription').value.trim(),content,targets};const path=aiKnowledgeEditingId?'/api/ai/knowledge/'+encodeURIComponent(aiKnowledgeEditingId):'/api/ai/knowledge';await api(path,{method:aiKnowledgeEditingId?'PUT':'POST',body:JSON.stringify(payload)});resetAiKnowledgeForm();await loadAiKnowledgeDocuments();notice($('aiKnowledgeMessage'),'تم حفظ ملف المعرفة وتوزيعه على المساعدين المحددين.','success');}
-    catch(error){notice($('aiKnowledgeMessage'),error.message||'تعذر حفظ ملف المعرفة.','error');}
-    finally{button.disabled=false;}
+    if(!content.trim()){notice($('aiKnowledgeMessage'),'محتوى الملف فارغ.','error');return;}
+    if(content.length>500000){notice($('aiKnowledgeMessage'),'النص أكبر من 500 ألف حرف.','error');return;}
+    button.disabled=true;notice($('aiKnowledgeMessage'),'جارٍ حفظ الملف وتجهيز مقاطعه على الخادم...');
+    try{const payload={title:$('aiKnowledgeTitle').value.trim(),description:$('aiKnowledgeDescription').value.trim(),content,targets};const path=aiKnowledgeEditingId?'/api/ai/knowledge/'+encodeURIComponent(aiKnowledgeEditingId):'/api/ai/knowledge';await api(path,{method:aiKnowledgeEditingId?'PUT':'POST',body:JSON.stringify(payload)});aiKnowledgeEditingId='';await loadAiKnowledgeDocuments();switchAiKnowledgeTab('files');}
+    catch(error){notice($('aiKnowledgeMessage'),error.message||'تعذر حفظ الملف.','error');button.disabled=false;}
   }
-  function resetAiKnowledgeForm(){const form=$('aiKnowledgeForm');if(!form)return;form.reset();aiKnowledgeEditingId='';$('aiKnowledgeFormTitle').textContent='إضافة ملف معرفة';$('aiKnowledgeSave').textContent='حفظ ونشر المعرفة';$('aiKnowledgeCancel').hidden=true;document.querySelector('[name="aiKnowledgeTarget"][value="student"]').checked=true;notice($('aiKnowledgeMessage'),'');}
 
 function formatBytes(bytes) {
     const n = Number(bytes) || 0;

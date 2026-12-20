@@ -550,8 +550,9 @@ async function indexWbfPdf(fileId, onProgress = () => {}) {
     updateProgress('جارٍ تجهيز الفهرسة...',0);
     try {
       const result=await indexWbfPdf(key,message=>{
+        const downloadMatch=String(message).match(/تحميل ملف PDF:\s*(\d{1,3})%/);
         const match=String(message).match(/الصفحة\s+(\d+)\s+من\s+(\d+)/);
-        const percent=match?Math.round(Number(match[1])/Math.max(1,Number(match[2]))*100):undefined;
+        const percent=downloadMatch?Number(downloadMatch[1]):match?Math.round(Number(match[1])/Math.max(1,Number(match[2]))*100):undefined;
         updateProgress(message,percent);
       });
       if(!result.ok)throw new Error(result.error||'تعذرت فهرسة الكتاب.');

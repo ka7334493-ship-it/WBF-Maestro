@@ -5,8 +5,8 @@
   const setSession = data => window.WBF.setSession(data);
   const clearSession = () => window.WBF.clearSession();
   const getToken = () => window.WBF.getToken();
-  const TITLES = { summary:'الرئيسية', activity:'نشاط المنظومة', createUser:'إضافة حسابات', accounts:'الحسابات المسجلة', ai:'WBF AI', results:'نتائج الطلاب', exams:'إدارة الامتحانات', upload:'رفع ملفات PDF', videoUpload:'رفع الفيديوهات', library:'مكتبة الملفات', announcements:'الإعلانات' };
-  const SUBTITLES = { summary:'نظرة عامة على منظومة WBF', activity:'متابعة النشاط والإحصائيات العامة للمنظومة', createUser:'إنشاء حسابات الطلاب والمدرسين', accounts:'عرض الحسابات المسجلة وإدارتها', ai:'مساعد ذكي لتنظيم العمل والأفكار داخل المنظومة', results:'متابعة درجات ونتائج الطلاب', exams:'إدارة الامتحانات وحذفها من جميع الحسابات', upload:'رفع ملفات PDF', videoUpload:'إضافة فيديوهات YouTube', library:'مكتبة الملفات', announcements:'إعلانات المنظومة' };
+  const TITLES = { summary:'الرئيسية', activity:'نشاط المنظومة', createUser:'إضافة حسابات', accounts:'الحسابات المسجلة', ai:'WBF AI', aiLibrary:'المكتبة المركزية للذكاء الاصطناعي', results:'نتائج الطلاب', exams:'إدارة الامتحانات', upload:'رفع ملفات PDF', videoUpload:'رفع الفيديوهات', library:'مكتبة الملفات', announcements:'الإعلانات' };
+  const SUBTITLES = { summary:'نظرة عامة على منظومة WBF', activity:'متابعة النشاط والإحصائيات العامة للمنظومة', createUser:'إنشاء حسابات الطلاب والمدرسين', accounts:'عرض الحسابات المسجلة وإدارتها', ai:'مساعد ذكي لتنظيم العمل والأفكار داخل المنظومة', aiLibrary:'إدارة ملفات المعرفة وتوزيعها على المساعدين الثلاثة', results:'متابعة درجات ونتائج الطلاب', exams:'إدارة الامتحانات وحذفها من جميع الحسابات', upload:'رفع ملفات PDF', videoUpload:'إضافة فيديوهات YouTube', library:'مكتبة الملفات', announcements:'إعلانات المنظومة' };
   const CLASS_OPTIONS = '<option value="11">1/1</option><option value="12">1/2</option><option value="13">1/3</option>';
   let currentView = 'summary';
   let cachedUsers = [];
@@ -24,6 +24,7 @@
     if (currentView === 'createUser') return createUserView();
     if (currentView === 'accounts') return accountsView();
     if (currentView === 'ai') return aiView();
+    if (currentView === 'aiLibrary') return aiKnowledgeLibraryView();
     if (currentView === 'results') return resultsView();
     if (currentView === 'exams') return examsView();
     if (currentView === 'upload') return uploadView();
@@ -151,6 +152,57 @@
     catch(err){if(err.name==='AbortError'){if(!maestroAiMessages[answerIndex].content)maestroAiMessages[answerIndex].content='تم إيقاف الرد.';}else{maestroAiMessages.pop();maestroAiErrorMessage=err.message||'تعذر الاتصال بالمساعد.';}}
     finally{maestroAiBusy=false;maestroAiAbortController=null;aiView();}
   }
+
+
+  let aiKnowledgeDocuments=[];
+  let aiKnowledgeEditingId="";
+  const aiKnowledgeRoleLabels={student:"مساعد الطلبة",teacher:"مساعد المعلمين",admin:"مساعد المايسترو"};
+  async function aiKnowledgeLibraryView(){
+    $('view').innerHTML='<section class="card ai-knowledge-hero"><span class="section-kicker">WBF AI KNOWLEDGE HUB</span><h2>المكتبة المركزية للذكاء الاصطناعي</h2><p class="muted">ارفع ملفات TXT مرة واحدة، وحدد المساعد أو المساعدين الذين يمكنهم الاستفادة من محتواها. البحث والمعالجة يتمان على الخادم.</p></section>'+
+    '<section class="card"><div class="section-head"><h2 id="aiKnowledgeFormTitle">إضافة ملف معرفة</h2><span class="section-kicker">NEW KNOWLEDGE</span></div><form id="aiKnowledgeForm" class="ai-knowledge-form"><div class="form-grid">'+
+    '<div><label for="aiKnowledgeTitle">اسم الملف</label><input id="aiKnowledgeTitle" maxlength="140" placeholder="مثال: دليل منهج الرياضيات" required></div>'+
+    '<div><label for="aiKnowledgeDescription">وصف مختصر</label><input id="aiKnowledgeDescription" maxlength="500" placeholder="الصف والمادة ومحتوى الملف"></div>'+
+    '<div class="full"><label for="aiKnowledgeFile">ملف نصي TXT</label><input id="aiKnowledgeFile" type="file" accept=".txt,text/plain"><small class="muted">الحد الأقصى 500 ألف حرف لكل ملف. يمكنك أيضًا لصق النص مباشرة.</small></div>'+
+    '<div class="full"><label for="aiKnowledgeText">محتوى المعرفة</label><textarea id="aiKnowledgeText" rows="9" maxlength="500000" placeholder="اختر ملف TXT أو الصق النص هنا..." required></textarea></div>'+
+    '<div class="full"><label>توزيع الملف على المساعدين</label><div class="ai-knowledge-targets"><label><input type="checkbox" name="aiKnowledgeTarget" value="student" checked> مساعد الطلبة</label><label><input type="checkbox" name="aiKnowledgeTarget" value="teacher"> مساعد المعلمين</label><label><input type="checkbox" name="aiKnowledgeTarget" value="admin"> مساعد المايسترو</label></div></div>'+
+    '<div class="full row-actions"><button id="aiKnowledgeSave" type="submit">حفظ ونشر المعرفة</button><button id="aiKnowledgeCancel" class="secondary" type="button" hidden>إلغاء التعديل</button><span id="aiKnowledgeMessage" class="notice" role="status"></span></div></div></form></section>'+
+    '<section class="card"><div class="section-head"><h2>ملفات المكتبة المركزية</h2><button id="aiKnowledgeRefresh" class="secondary" type="button">تحديث</button></div><div id="aiKnowledgeList" class="ai-knowledge-list">جارٍ تحميل المكتبة...</div></section>';
+    $('aiKnowledgeFile').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;if(file.size>500000){notice($('aiKnowledgeMessage'),'حجم الملف أكبر من 500 كيلوبايت. قسّم الملف إلى ملفات أصغر.','error');e.target.value='';return;}try{const content=await file.text();$('aiKnowledgeText').value=content;if(!$('aiKnowledgeTitle').value.trim())$('aiKnowledgeTitle').value=file.name.replace(/\.txt$/i,'');notice($('aiKnowledgeMessage'),'تمت قراءة الملف. اضغط حفظ ونشر المعرفة.','success');}catch(error){notice($('aiKnowledgeMessage'),'تعذرت قراءة الملف النصي.','error');}});
+    $('aiKnowledgeForm').addEventListener('submit',saveAiKnowledgeDocument);
+    $('aiKnowledgeCancel').addEventListener('click',resetAiKnowledgeForm);
+    $('aiKnowledgeRefresh').addEventListener('click',loadAiKnowledgeDocuments);
+    $('aiKnowledgeList').addEventListener('click',handleAiKnowledgeListAction);
+    await loadAiKnowledgeDocuments();
+  }
+  async function loadAiKnowledgeDocuments(){
+    const list=$('aiKnowledgeList');if(!list)return;list.textContent='جارٍ تحميل المكتبة...';
+    try{const data=await api('/api/ai/knowledge');aiKnowledgeDocuments=Array.isArray(data.documents)?data.documents:[];renderAiKnowledgeDocuments();}
+    catch(error){list.textContent=error.message||'تعذر تحميل مكتبة المعرفة.';list.className='ai-knowledge-list error-text';}
+  }
+  function renderAiKnowledgeDocuments(){
+    const list=$('aiKnowledgeList');if(!list)return;list.className='ai-knowledge-list';
+    if(!aiKnowledgeDocuments.length){list.textContent='المكتبة فارغة حاليًا. أضف أول ملف معرفة من النموذج أعلاه.';return;}
+    list.innerHTML=aiKnowledgeDocuments.map(doc=>{const targets=String(doc.targets||'').split(',').filter(Boolean);const targetText=targets.map(role=>aiKnowledgeRoleLabels[role]||role).join('، ')||'غير موزع';
+      return '<article class="ai-knowledge-item"><div class="ai-knowledge-item-main"><b>'+esc(doc.title)+'</b><p>'+esc(doc.description||'بدون وصف')+'</p><small>'+esc(targetText)+' · '+Number(doc.chunk_count||0)+' مقطع · '+Number(doc.character_count||0).toLocaleString('ar-EG')+' حرف</small></div><div class="row-actions"><button type="button" data-ai-knowledge-edit="'+esc(doc.id)+'" class="secondary">تعديل</button><button type="button" data-ai-knowledge-delete="'+esc(doc.id)+'" class="danger">حذف</button></div></article>';}).join('');
+  }
+  async function handleAiKnowledgeListAction(event){
+    const edit=event.target.closest('[data-ai-knowledge-edit]'),remove=event.target.closest('[data-ai-knowledge-delete]');
+    if(edit){edit.disabled=true;try{const data=await api('/api/ai/knowledge/'+encodeURIComponent(edit.dataset.aiKnowledgeEdit));const doc=data.document;aiKnowledgeEditingId=doc.id;$('aiKnowledgeFormTitle').textContent='تعديل ملف معرفة';$('aiKnowledgeTitle').value=doc.title||'';$('aiKnowledgeDescription').value=doc.description||'';$('aiKnowledgeText').value=doc.content||'';$('aiKnowledgeFile').value='';document.querySelectorAll('[name="aiKnowledgeTarget"]').forEach(x=>x.checked=(doc.targets||[]).includes(x.value));$('aiKnowledgeSave').textContent='حفظ التعديلات';$('aiKnowledgeCancel').hidden=false;$('aiKnowledgeFormTitle').scrollIntoView({behavior:'smooth',block:'center'});}catch(error){alert(error.message||'تعذر تحميل الملف للتعديل.');}finally{edit.disabled=false;}}
+    if(remove){if(!confirm('هل تريد حذف ملف المعرفة نهائيًا من المكتبة المركزية؟'))return;remove.disabled=true;try{await api('/api/ai/knowledge/'+encodeURIComponent(remove.dataset.aiKnowledgeDelete),{method:'DELETE'});if(aiKnowledgeEditingId===remove.dataset.aiKnowledgeDelete)resetAiKnowledgeForm();await loadAiKnowledgeDocuments();}catch(error){alert(error.message||'تعذر حذف الملف.');remove.disabled=false;}}
+  }
+  async function saveAiKnowledgeDocument(event){
+    event.preventDefault();const button=$('aiKnowledgeSave'),file=$('aiKnowledgeFile').files?.[0];let content=$('aiKnowledgeText').value;
+    if(file){try{content=await file.text();}catch(error){notice($('aiKnowledgeMessage'),'تعذرت قراءة الملف النصي.','error');return;}}
+    const targets=[...document.querySelectorAll('[name="aiKnowledgeTarget"]:checked')].map(x=>x.value);
+    if(!targets.length){notice($('aiKnowledgeMessage'),'حدد مساعدًا واحدًا على الأقل.','error');return;}
+    if(!content.trim()){notice($('aiKnowledgeMessage'),'اختر ملف TXT أو اكتب محتوى المعرفة.','error');return;}
+    if(content.length>500000){notice($('aiKnowledgeMessage'),'النص أكبر من 500 ألف حرف. قسّمه إلى ملفات أصغر.','error');return;}
+    button.disabled=true;notice($('aiKnowledgeMessage'),'جارٍ تجهيز المقاطع وحفظ المعرفة على الخادم...');
+    try{const payload={title:$('aiKnowledgeTitle').value.trim(),description:$('aiKnowledgeDescription').value.trim(),content,targets};const path=aiKnowledgeEditingId?'/api/ai/knowledge/'+encodeURIComponent(aiKnowledgeEditingId):'/api/ai/knowledge';await api(path,{method:aiKnowledgeEditingId?'PUT':'POST',body:JSON.stringify(payload)});resetAiKnowledgeForm();await loadAiKnowledgeDocuments();notice($('aiKnowledgeMessage'),'تم حفظ ملف المعرفة وتوزيعه على المساعدين المحددين.','success');}
+    catch(error){notice($('aiKnowledgeMessage'),error.message||'تعذر حفظ ملف المعرفة.','error');}
+    finally{button.disabled=false;}
+  }
+  function resetAiKnowledgeForm(){const form=$('aiKnowledgeForm');if(!form)return;form.reset();aiKnowledgeEditingId='';$('aiKnowledgeFormTitle').textContent='إضافة ملف معرفة';$('aiKnowledgeSave').textContent='حفظ ونشر المعرفة';$('aiKnowledgeCancel').hidden=true;document.querySelector('[name="aiKnowledgeTarget"][value="student"]').checked=true;notice($('aiKnowledgeMessage'),'');}
 
 function formatBytes(bytes) {
     const n = Number(bytes) || 0;
